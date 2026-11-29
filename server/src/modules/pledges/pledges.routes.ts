@@ -4,6 +4,7 @@ import { actorOf, requirePermission } from "../../middleware/auth.js";
 import * as bin from "../bin/bin.service.js";
 import { pledgeDuesRouter } from "../dues/dues.routes.js";
 import { followupsRouter } from "../followups/followups.routes.js";
+import { notesRouter } from "../notes/notes.routes.js";
 import { paymentsRouter } from "../payments/payments.routes.js";
 import {
   assignBody,
@@ -23,6 +24,10 @@ export const pledgesRouter = Router();
 
 pledgesRouter.get("/", async (req, res) => {
   ok(res, await service.list(actorOf(req), query(req, listPledgesQuery)));
+});
+
+pledgesRouter.get("/summary", async (req, res) => {
+  ok(res, await service.summary(actorOf(req), query(req, listPledgesQuery)));
 });
 
 pledgesRouter.post("/", requirePermission("pledges.manage"), async (req, res) => {
@@ -80,5 +85,6 @@ pledgesRouter.delete("/:id/payment-setup", async (req, res) => {
 });
 
 pledgesRouter.use("/:id/followups", followupsRouter);
+pledgesRouter.use("/:id/notes", notesRouter);
 pledgesRouter.use("/:id/payments", paymentsRouter);
 pledgesRouter.use("/:id/dues", pledgeDuesRouter);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   AUTO_DEBIT_MODES,
   FREQUENCIES,
+  LIKELIHOODS,
   MANDATE_STATUSES,
   MANUAL_ORIGINS,
   PAYMENT_MODES,
@@ -30,7 +31,16 @@ export const listPledgesQuery = pagination.extend({
   q: z.string().trim().min(2).max(100).optional(),
   /** Only pledges with a gift overdue or missed. */
   overdue: z.enum(["true"]).optional(),
-  sort: z.enum(["newest", "oldest", "nextFollowUp"]).default("newest"),
+  /** "none" = not judged yet. */
+  likelihood: z.enum([...LIKELIHOODS, "none"]).optional(),
+  /** Bounds on the monthly equivalent, in rupees. */
+  minAmount: z.coerce.number().int().min(0).optional(),
+  maxAmount: z.coerce.number().int().min(0).optional(),
+  /** No contact logged in this many days (or ever). */
+  quietDays: z.coerce.number().int().min(1).max(3650).optional(),
+  /** Only pledges with a follow-up planned after today. */
+  later: z.enum(["true"]).optional(),
+  sort: z.enum(["newest", "oldest", "nextFollowUp", "amount", "lastContact", "lastPaid", "likelihood"]).default("newest"),
 });
 
 const futureDate = z.coerce.date().refine((d) => d.getTime() > Date.now() - 86_400_000, "must be in the future");
@@ -68,8 +78,12 @@ export const editPledgeBody = z
     dueFrom: month.nullable().optional(),
     /** Day of the month the gift is due; after it, an unpaid gift is overdue. null = the mandate's debit day, or month end. */
     dueDay: z.number().int().min(1).max(31).nullable().optional(),
-    /** null clears it. */
+    /** null clears it, and its reason. */
     nextFollowUpAt: z.coerce.date().nullable().optional(),
+    /** Why to reach out then; "" or null clears it. */
+    followUpReason: z.string().trim().max(200).nullable().optional(),
+    /** null clears it. */
+    likelihood: z.enum(LIKELIHOODS).nullable().optional(),
   })
   .refine(({ amountChange: _, amountFrom: __, ...b }) => Object.values(b).some((v) => v !== undefined), { message: "nothing to change" });
 

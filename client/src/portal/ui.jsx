@@ -1,4 +1,4 @@
-import { MANDATE_LABELS, MODE_SHORT, ORIGIN_LABELS, STATUS_LABELS } from "./format";
+import { LIKELIHOOD_LABELS, MANDATE_LABELS, MODE_SHORT, ORIGIN_LABELS, STATUS_LABELS } from "./format";
 import { Link } from "./router";
 
 export function Brand() {
@@ -33,6 +33,10 @@ export function ModeBadge({ setup }) {
   const status = setup.mandate?.status;
   const text = status && status !== "active" ? `${MODE_SHORT[setup.mode]} · ${MANDATE_LABELS[status]}` : MODE_SHORT[setup.mode];
   return <span className={`badge badge-mode badge-mode-${setup.mode}${status ? ` badge-mandate-${status}` : ""}`}>{text}</span>;
+}
+
+export function LikelihoodBadge({ likelihood }) {
+  return likelihood ? <span className={`badge badge-likely badge-likely-${likelihood}`}>{LIKELIHOOD_LABELS[likelihood]}</span> : null;
 }
 
 export function DueBadge({ due }) {

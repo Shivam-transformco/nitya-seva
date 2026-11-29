@@ -14,6 +14,7 @@ import type {
   PledgeDoc,
   RateLimitDoc,
   SevakDoc,
+  SevakNoteDoc,
   UserDoc,
 } from "../domain/types.js";
 
@@ -58,5 +59,6 @@ export const collections = {
   rateLimits: collection<RateLimitDoc>("rateLimits"),
   deletedItems: collection<DeletedItemDoc>("deletedItems"),
   dueNotes: collection<DueNoteDoc>("dueNotes"),
+  sevakNotes: collection<SevakNoteDoc>("sevakNotes"),
   legacySubmissions: collection<LegacySubmissionDoc>("submissions"),
 };

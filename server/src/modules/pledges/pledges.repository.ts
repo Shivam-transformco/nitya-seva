@@ -1,6 +1,6 @@
-import { ObjectId, type Filter } from "mongodb";
+import { ObjectId, type Document, type Filter } from "mongodb";
 import { collections } from "../../db/mongo.js";
-import type { PledgeDoc } from "../../domain/types.js";
+import { LIKELIHOODS, type PledgeDoc } from "../../domain/types.js";
 
 export async function insert(pledge: Omit<PledgeDoc, "_id" | "createdAt" | "updatedAt">, at = new Date()): Promise<PledgeDoc> {
   const doc: PledgeDoc = { ...pledge, _id: new ObjectId(), createdAt: at, updatedAt: at };
@@ -12,16 +12,99 @@ export async function findById(id: ObjectId): Promise<PledgeDoc | null> {
   return (await collections.pledges()).findOne({ _id: id });
 }
 
-export async function list(filter: Filter<PledgeDoc>, opts: { skip: number; limit: number; sort: Record<string, 1 | -1> }) {
+export type PledgeSort = "newest" | "oldest" | "nextFollowUp" | "amount" | "lastContact" | "lastPaid" | "likelihood";
+
+const monthly = { $ifNull: ["$monthly", "$amount"] };
+
+/** Each sort may add a `_key` field to sort on; it's removed before the pledges are returned. */
+function sortStages(sort: PledgeSort): Document[] {
+  switch (sort) {
+    case "oldest":
+      return [{ $sort: { createdAt: 1, _id: 1 } }];
+    case "nextFollowUp":
+      return [{ $sort: { nextFollowUpAt: 1, createdAt: 1 } }];
+    case "amount":
+      return [{ $addFields: { _key: monthly } }, { $sort: { _key: -1, createdAt: -1 } }];
+    // Never contacted first, then longest ago.
+    case "lastContact":
+      return [{ $sort: { lastContactAt: 1, createdAt: 1 } }];
+    // Never paid first, then by the latest month paid for.
+    case "lastPaid":
+      return [
+        {
+          $lookup: {
+            from: "payments",
+            localField: "_id",
+            foreignField: "pledgeId",
+            pipeline: [{ $group: { _id: null, month: { $max: "$month" } } }],
+            as: "_paid",
+          },
+        },
+        { $addFields: { _key: { $first: "$_paid.month" } } },
+        { $sort: { _key: 1, createdAt: 1 } },
+      ];
+    // Best first; not judged yet last.
+    case "likelihood":
+      return [
+        { $addFields: { _key: { $indexOfArray: [LIKELIHOODS, "$likelihood"] } } },
+        { $addFields: { _key: { $cond: [{ $gte: ["$_key", 0] }, "$_key", LIKELIHOODS.length] } } },
+        { $sort: { _key: 1, createdAt: -1 } },
+      ];
+    default:
+      return [{ $sort: { createdAt: -1, _id: -1 } }];
+  }
+}
+
+export async function list(filter: Filter<PledgeDoc>, opts: { skip: number; limit: number; sort: PledgeSort }) {
   const col = await collections.pledges();
   const [items, total] = await Promise.all([
-    col.find(filter).sort(opts.sort).skip(opts.skip).limit(opts.limit).toArray(),
+    col
+      .aggregate<PledgeDoc>([
+        { $match: filter },
+        ...sortStages(opts.sort),
+        { $skip: opts.skip },
+        { $limit: opts.limit },
+        { $project: { _key: 0, _paid: 0 } },
+      ])
+      .toArray(),
     col.countDocuments(filter),
   ]);
   return { items, total };
 }
 
-export async function update(id: ObjectId, set: Partial<Omit<PledgeDoc, "_id">>, unset: (keyof PledgeDoc)[] = []): Promise<PledgeDoc | null> {
+type Bucket = { _id: string | null; count: number; monthly: number };
+
+/** Totals for the pledges matching `filter`, overall and split by status, likelihood and how they pay. */
+export async function summarise(filter: Filter<PledgeDoc>) {
+  const group = (key: string) => [{ $group: { _id: key, count: { $sum: 1 }, monthly: { $sum: monthly } } }];
+  const [result] = await (await collections.pledges())
+    .aggregate<{ total: Bucket[]; status: Bucket[]; likelihood: Bucket[]; mode: Bucket[] }>([
+      { $match: filter },
+      {
+        $facet: {
+          total: group(""),
+          status: group("$status"),
+          likelihood: group("$likelihood"),
+          mode: group("$paymentSetup.mode"),
+        },
+      },
+    ])
+    .toArray();
+  return result ?? { total: [], status: [], likelihood: [], mode: [] };
+}
+
+/** A pledge's follow-up reason only makes sense with the date it was given for. */
+function withReasonRule(set: Partial<PledgeDoc>, unset: (keyof PledgeDoc)[]) {
+  const dateGone = unset.includes("nextFollowUpAt");
+  const dateMoved = set.nextFollowUpAt !== undefined && set.followUpReason === undefined;
+  const cleared = set.followUpReason === "";
+  if (!(dateGone || dateMoved || cleared) || unset.includes("followUpReason")) return { set, unset };
+  const { followUpReason: _, ...rest } = set;
+  return { set: rest, unset: [...unset, "followUpReason" as const] };
+}
+
+export async function update(id: ObjectId, changes: Partial<Omit<PledgeDoc, "_id">>, without: (keyof PledgeDoc)[] = []): Promise<PledgeDoc | null> {
+  const { set, unset } = withReasonRule(changes, without);
   return (await collections.pledges()).findOneAndUpdate(
     { _id: id },
     {

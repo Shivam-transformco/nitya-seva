@@ -18,8 +18,14 @@ export type PledgeStatus = (typeof PLEDGE_STATUSES)[number];
 /** Statuses that still count towards the live counter. */
 export const ACTIVE_PLEDGE_STATUSES: PledgeStatus[] = ["new", "contacted", "confirmed", "paused"];
 
+/** "note" is only on older follow-ups; notes about a sevak now live in `sevakNotes`. */
 export const FOLLOWUP_CHANNELS = ["call", "whatsapp", "visit", "note"] as const;
 export type FollowupChannel = (typeof FOLLOWUP_CHANNELS)[number];
+export const LOGGABLE_CHANNELS = ["call", "whatsapp", "visit"] as const satisfies readonly FollowupChannel[];
+
+/** Staff's sense of how likely a sevak is to give, best first. */
+export const LIKELIHOODS = ["very_likely", "likely", "unsure", "unlikely"] as const;
+export type Likelihood = (typeof LIKELIHOODS)[number];
 
 export const FOLLOWUP_OUTCOMES = ["reached", "no_answer", "callback", "confirmed", "declined"] as const;
 export type FollowupOutcome = (typeof FOLLOWUP_OUTCOMES)[number];
@@ -117,7 +123,10 @@ export interface PledgeDoc {
   consent: boolean;
   source: { submittedFrom: string; ip?: string; userAgent?: string; addedBy?: ObjectId };
   nextFollowUpAt?: Date;
+  /** Why to reach out then, e.g. "after his exams". Cleared with `nextFollowUpAt`. */
+  followUpReason?: string;
   lastContactAt?: Date;
+  likelihood?: Likelihood;
   /** Set when staff decide this isn't a genuine pledge. */
   flag?: { reason: PledgeFlagReason; note: string; by: ObjectId; at: Date };
   /** A genuine pledge that admins have chosen not to count on the public counter. */
@@ -184,8 +193,18 @@ export interface FollowupDoc {
   note: string;
   nextFollowUpAt?: Date;
   /** The pledge's contact dates just before this was logged, restored if it's deleted while still the latest. */
-  before?: { lastContactAt?: Date; nextFollowUpAt?: Date };
+  before?: { lastContactAt?: Date; nextFollowUpAt?: Date; followUpReason?: string };
   createdAt: Date;
+}
+
+/** Something staff want to remember about a sevak, shown on all their pledges. */
+export interface SevakNoteDoc {
+  _id: ObjectId;
+  sevakId: ObjectId;
+  text: string;
+  by: ObjectId;
+  createdAt: Date;
+  editedAt?: Date;
 }
 
 export interface PaymentDoc {

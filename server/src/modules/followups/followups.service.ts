@@ -31,6 +31,7 @@ export async function create(actor: Actor, pledgeId: ObjectId, input: z.infer<ty
     before: {
       ...(pledge.lastContactAt ? { lastContactAt: pledge.lastContactAt } : {}),
       ...(pledge.nextFollowUpAt ? { nextFollowUpAt: pledge.nextFollowUpAt } : {}),
+      ...(pledge.followUpReason ? { followUpReason: pledge.followUpReason } : {}),
     },
   });
 
@@ -49,7 +50,10 @@ export async function create(actor: Actor, pledgeId: ObjectId, input: z.infer<ty
       schedule: scheduleOf(pledge),
     };
   }
-  if (input.nextFollowUpAt && !closed) set.nextFollowUpAt = input.nextFollowUpAt;
+  if (input.nextFollowUpAt && !closed) {
+    set.nextFollowUpAt = input.nextFollowUpAt;
+    if (input.reason) set.followUpReason = input.reason;
+  }
   // Without a new date the pledge drops off the "due" list instead of nagging forever.
   const unset: (keyof PledgeDoc)[] = input.nextFollowUpAt && !closed ? [] : ["nextFollowUpAt"];
   if (nextStatus && nextStatus !== "paused") unset.push("pausedUntil");
@@ -88,8 +92,10 @@ export async function remove(actor: Actor, pledgeId: ObjectId, followupId: Objec
     if (lastContactAt) set.lastContactAt = lastContactAt;
     else unset.push("lastContactAt");
     if (before) {
-      if (before.nextFollowUpAt) set.nextFollowUpAt = before.nextFollowUpAt;
-      else unset.push("nextFollowUpAt");
+      if (before.nextFollowUpAt) {
+        set.nextFollowUpAt = before.nextFollowUpAt;
+        if (before.followUpReason) set.followUpReason = before.followUpReason;
+      } else unset.push("nextFollowUpAt");
     }
   }
 

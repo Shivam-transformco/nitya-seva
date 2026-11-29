@@ -8,6 +8,7 @@ import type { Actor } from "../../middleware/auth.js";
 import * as audit from "../audit/audit.service.js";
 import * as dues from "../dues/dues.ledgers.js";
 import * as followupsRepo from "../followups/followups.repository.js";
+import * as notesRepo from "../notes/notes.repository.js";
 import * as notifications from "../notifications/notifications.service.js";
 import * as paymentsRepo from "../payments/payments.repository.js";
 import * as sevaksRepo from "../sevaks/sevaks.repository.js";
@@ -77,7 +78,9 @@ async function withPeople(pledges: PledgeDoc[]) {
   });
 }
 
-export async function list(actor: Actor, q: z.infer<typeof listPledgesQuery>) {
+type ListQuery = z.infer<typeof listPledgesQuery>;
+
+async function filterFor(actor: Actor, q: ListQuery): Promise<Filter<PledgeDoc>> {
   const and: Filter<PledgeDoc>[] = [];
   const filter: Filter<PledgeDoc> = {};
   if (!can(actor.role, "pledges.viewAll")) filter.assignedTo = actor.id;
@@ -93,12 +96,25 @@ export async function list(actor: Actor, q: z.infer<typeof listPledgesQuery>) {
   if (q.origin) and.push(originFilter(q.origin));
   if (q.frequency) filter.frequency = q.frequency;
   if (q.q) filter.sevakId = { $in: await sevaksRepo.searchIds(q.q) };
+  if (q.likelihood === "none") filter.likelihood = { $exists: false };
+  else if (q.likelihood) filter.likelihood = q.likelihood;
+  if (q.minAmount !== undefined || q.maxAmount !== undefined) {
+    const range = { ...(q.minAmount !== undefined ? { $gte: q.minAmount } : {}), ...(q.maxAmount !== undefined ? { $lte: q.maxAmount } : {}) };
+    and.push({ $or: [{ monthly: range }, { monthly: { $exists: false }, amount: range }] });
+  }
+  if (q.quietDays) {
+    const cutoff = new Date(Date.now() - q.quietDays * 86_400_000);
+    and.push({ $or: [{ lastContactAt: { $exists: false } }, { lastContactAt: { $lt: cutoff } }] });
+  }
+  if (q.later === "true") filter.nextFollowUpAt = { $gt: endOfIstDay() };
   if (and.length) filter.$and = and;
   if (q.overdue) filter._id = { $in: await dues.owingIds(filter) };
+  return filter;
+}
 
-  const sort: Record<string, 1 | -1> =
-    q.sort === "oldest" ? { createdAt: 1 } : q.sort === "nextFollowUp" ? { nextFollowUpAt: 1, createdAt: 1 } : { createdAt: -1 };
-  const { items, total } = await repo.list(filter, { skip: (q.page - 1) * q.limit, limit: q.limit, sort });
+export async function list(actor: Actor, q: ListQuery) {
+  const filter = await filterFor(actor, q);
+  const { items, total } = await repo.list(filter, { skip: (q.page - 1) * q.limit, limit: q.limit, sort: q.sort });
   const [people, owing] = await Promise.all([withPeople(items), dues.owingFor(items)]);
   return {
     items: people.map((p) => ({ ...p, owing: owing.get(p._id.toHexString()) ?? null })),
@@ -108,24 +124,38 @@ export async function list(actor: Actor, q: z.infer<typeof listPledgesQuery>) {
   };
 }
 
+/** Where the pledges matching the list's filters stand: how many, ₹ a month, and how that splits. */
+export async function summary(actor: Actor, q: ListQuery) {
+  const { total, status, likelihood, mode } = await repo.summarise(await filterFor(actor, q));
+  const split = (buckets: typeof status) =>
+    buckets.map((b) => ({ key: b._id ?? "none", count: b.count, monthly: b.monthly })).sort((a, b) => b.monthly - a.monthly || b.count - a.count);
+  return {
+    count: total[0]?.count ?? 0,
+    monthly: total[0]?.monthly ?? 0,
+    byStatus: split(status),
+    byLikelihood: split(likelihood),
+    byMode: split(mode),
+  };
+}
+
 export async function detail(actor: Actor, id: ObjectId) {
   const pledge = await loadForActor(actor, id);
-  const [[enriched], followups, payments, users, ledger] = await Promise.all([
+  const [[enriched], followups, payments, users, ledger, notes] = await Promise.all([
     withPeople([pledge]),
     followupsRepo.listForPledge(pledge._id),
     paymentsRepo.listForPledge(pledge._id),
-    pledge.lastStatusChange ? usersRepo.list() : Promise.resolve([]),
+    usersRepo.list(),
     pledge.flag ? Promise.resolve(null) : dues.forPledge(pledge),
+    notesRepo.listForSevak(pledge.sevakId),
   ]);
+  const nameOf = (userId: ObjectId) => users.find((u) => u._id.equals(userId))?.name ?? "Someone";
   const change = pledge.lastStatusChange;
   const assigned = isAssignee(actor, pledge);
   return {
     ...enriched,
     source: pledge.source,
     allowedNextStatuses: allowedNext(pledge.status),
-    lastStatusChange: change
-      ? { ...change, byName: users.find((u) => u._id.equals(change.by))?.name ?? "Unknown" }
-      : null,
+    lastStatusChange: change ? { ...change, byName: nameOf(change.by) } : null,
     undoTo: undoTarget(pledge),
     /** What the signed-in staff member may do here, so the portal only shows what will work. */
     access: {
@@ -133,8 +163,10 @@ export async function detail(actor: Actor, id: ObjectId) {
       payments: assigned || can(actor.role, "payments.manage"),
       manage: can(actor.role, "pledges.manage"),
     },
-    followups,
-    payments,
+    followups: followups.map((f) => ({ ...f, byName: nameOf(f.byUserId) })),
+    payments: payments.map((pay) => ({ ...pay, byName: nameOf(pay.recordedBy) })),
+    /** About the sevak, so the same on all their pledges. */
+    notes: notes.map((n) => ({ ...n, byName: nameOf(n.by) })),
     /** What was due each month and what came; null when nothing is due (not confirmed yet, or not genuine). */
     dues: ledger,
   };
@@ -202,6 +234,7 @@ export async function updateStatus(
     // The pause ending brings the pledge back onto its devotee's due list.
     set.pausedUntil = pausedUntil;
     set.nextFollowUpAt = pausedUntil;
+    set.followUpReason = "Their pause ends";
   } else if (status !== "paused") unset.push("pausedUntil");
   await repo.update(id, set, unset);
   await audit.record(actor.id, correction ? "pledge.status_correct" : "pledge.status", "pledge", id, {
@@ -265,6 +298,15 @@ export async function edit(actor: Actor, id: ObjectId, input: z.infer<typeof edi
     if (isClosed(pledge.status)) throw badRequest(`A ${pledge.status} pledge doesn't need a follow-up.`);
     set.nextFollowUpAt = input.nextFollowUpAt;
   }
+  const reason = input.followUpReason;
+  if (reason) {
+    if (!set.nextFollowUpAt && !pledge.nextFollowUpAt) throw badRequest("Choose when to reach out before saying why.");
+    // A moved date drops the old reason unless it's given again.
+    if (reason !== pledge.followUpReason || set.nextFollowUpAt) set.followUpReason = reason;
+  } else if (reason !== undefined && pledge.followUpReason) unset.push("followUpReason");
+  if (input.likelihood === null) {
+    if (pledge.likelihood) unset.push("likelihood");
+  } else if (input.likelihood && input.likelihood !== pledge.likelihood) set.likelihood = input.likelihood;
   if (!Object.keys(set).length && !unset.length) return detail(actor, id);
   await repo.update(id, set, unset);
   const changed = [...Object.keys(set), ...unset].filter((k) => k !== "amountHistory" && k !== "monthly") as (keyof PledgeDoc)[];

@@ -734,6 +734,80 @@ test("going back to the pledges list returns to the same spot", async () => {
   await admin.setViewportSize(size);
 });
 
+test("staff keep notes about a sevak, judge how likely they are, and plan when to reach out", async () => {
+  await nav(devotee, "My sevaks").click();
+  await devotee.getByRole("link", { name: new RegExp(SEVAK.name) }).click();
+  const id = devotee.url().split("/").pop();
+  const notes = devotee.getByRole("region", { name: "Notes" });
+  await notes.getByLabel("New note").fill("Prefers calls after 7pm");
+  await notes.getByRole("button", { name: "Add note" }).click();
+  await expect(notes.locator(".notes li").first()).toContainText(`Prefers calls after 7pm${DEVOTEE.name} ·`);
+  await expect(devotee.getByLabel("How did you reach out?").locator("option")).toHaveText(["Phone call", "WhatsApp", "In person"]);
+
+  // Others see the note with who wrote it; an admin may delete it but not reword it.
+  await admin.goto(`/portal/#/pledges/${id}`);
+  const adminNotes = admin.getByRole("region", { name: "Notes" });
+  const theirs = adminNotes.locator(".notes li").first();
+  await expect(theirs).toContainText(DEVOTEE.name);
+  await expect(theirs.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Delete" })).toBeVisible();
+  await adminNotes.getByLabel("New note").fill("Family runs a sweet shop");
+  await adminNotes.getByRole("button", { name: "Add note" }).click();
+  await expect(adminNotes.locator(".notes li").first()).toContainText("Family runs a sweet shop");
+
+  await devotee.reload();
+  const adminsNote = notes.locator(".notes li").first();
+  await expect(adminsNote).toContainText("sweet shop");
+  await expect(adminsNote.getByRole("button")).toHaveCount(0);
+  const own = notes.locator(".notes li").nth(1);
+  await own.getByRole("button", { name: "Edit" }).click();
+  await own.getByLabel("Edit note").fill("Prefers calls after 8pm");
+  await own.getByRole("button", { name: "Save" }).click();
+  await expect(own).toContainText("Prefers calls after 8pm");
+  await expect(own).toContainText("edited");
+  const all = (await (await devotee.request.get(`${API_URL}/api/pledges/${id}/notes`)).json()).data;
+  const noteUrl = `${API_URL}/api/pledges/${id}/notes/${all.find((n) => n.text.includes("sweet shop"))._id}`;
+  expect((await devotee.request.patch(noteUrl, { data: { text: "Changed" } })).status()).toBe(403);
+  expect((await devotee.request.delete(noteUrl)).status()).toBe(403);
+
+  await admin.getByLabel("How likely to give").selectOption("very_likely");
+  await expect(admin.locator(".detail-sub")).toContainText("Very likely");
+  const details = admin.locator(".p-card", { has: admin.getByRole("heading", { name: "Details" }) });
+  await details.getByRole("button", { name: "Edit" }).click();
+  const form = admin.getByRole("form", { name: "Edit details" });
+  await form.getByLabel("Next follow-up").fill("2030-06-01T10:00");
+  await form.getByLabel(/^Why then/).fill("After his exams");
+  await form.getByRole("button", { name: "Save details" }).click();
+  await expect(details).toContainText("After his exams");
+
+  await nav(admin, "Pledges").click();
+  await admin.getByRole("tab", { name: "Reach out later" }).click();
+  const row = admin.getByRole("link", { name: new RegExp(SEVAK.name) });
+  await expect(row).toContainText("Reach out 1 Jun 2030: After his exams");
+  await expect(row).toContainText("Very likely");
+
+  await admin.getByRole("tab", { name: "All" }).click();
+  await expect(admin.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+  await admin.getByRole("combobox", { name: "How likely" }).selectOption("very_likely");
+  await expect(admin.locator(".rows li")).toHaveCount(1);
+  const summary = admin.getByRole("region", { name: "Where these pledges stand" });
+  await expect(summary).toContainText("₹1,200a month confirmed (1 sevak)");
+  await admin.getByLabel("Amount a month from").fill("1500");
+  await admin.getByLabel("Amount a month from").press("Enter");
+  await expect(admin.getByText("No pledges match.")).toBeVisible();
+  await expect(summary).toContainText("0pledges");
+
+  const get = async (path) => (await (await admin.request.get(`${API_URL}/api/pledges${path}`)).json()).data;
+  expect((await get("?sort=likelihood")).items[0].sevak.name).toBe(SEVAK.name);
+  for (const sort of ["amount", "lastContact", "lastPaid"]) expect((await get(`?sort=${sort}`)).items.length).toBeGreaterThan(0);
+  expect((await get("?quietDays=7")).items.some((p) => p.sevak.name === SEVAK.name)).toBe(false);
+
+  // The reason goes with its date.
+  await admin.request.patch(`${API_URL}/api/pledges/${id}`, { data: { nextFollowUpAt: null } });
+  const after = (await (await admin.request.get(`${API_URL}/api/pledges/${id}`)).json()).data;
+  expect(after.followUpReason).toBeUndefined();
+});
+
 test("the daily job only runs with its secret", async ({ request }) => {
   expect((await request.get(`${API_URL}/api/cron/daily`)).status()).toBe(403);
   const res = await request.get(`${API_URL}/api/cron/daily`, {

@@ -5,6 +5,9 @@ import {
   CHANNEL_LABELS,
   FLAG_LABELS,
   FREQUENCIES,
+  LIKELIHOODS,
+  LIKELIHOOD_LABELS,
+  LOG_CHANNELS,
   MANDATE_LABELS,
   METHOD_LABELS,
   MODE_LABELS,
@@ -31,7 +34,7 @@ import {
 } from "../format";
 import { DuesCard } from "../dues";
 import { Link, navigate } from "../router";
-import { DueBadge, Empty, ErrorNote, Field, Loading, ModeBadge, OriginBadge, StatusBadge } from "../ui";
+import { DueBadge, Empty, ErrorNote, Field, LikelihoodBadge, Loading, ModeBadge, OriginBadge, StatusBadge } from "../ui";
 
 /** Cancelled pledges were confirmed once, so their earlier payments can still be entered. */
 const CAN_PAY = ["confirmed", "paused", "cancelled"];
@@ -62,7 +65,7 @@ export default function PledgeDetail({ id, user }) {
         <div>
           <h1>{p.sevak?.name ?? "Unknown sevak"}</h1>
           <p className="detail-sub">
-            <StatusBadge status={p.status} /> <ModeBadge setup={p.paymentSetup} /> <OriginBadge origin={p.origin} />{" "}
+            <StatusBadge status={p.status} /> <LikelihoodBadge likelihood={p.likelihood} /> <ModeBadge setup={p.paymentSetup} /> <OriginBadge origin={p.origin} />{" "}
             <strong>{amountText(p.amount, p.frequency)}</strong> · {p.seva}
           </p>
         </div>
@@ -102,6 +105,7 @@ export default function PledgeDetail({ id, user }) {
       <div className="detail-grid">
         <div className="detail-col">
           <DetailsCard pledge={p} canEdit={access.work} canEditOrigin={access.manage} onChanged={reload} />
+          <NotesCard pledge={p} user={user} onChanged={reload} />
           {access.work && <StatusCard pledge={p} canCorrect={access.manage} onChanged={reload} />}
           {!p.flag && (access.payments || p.paymentSetup) && <PaymentSetupCard pledge={p} canEdit={access.payments} onChanged={reload} />}
           {access.manage && <AssignCard pledge={p} onChanged={reload} />}
@@ -156,6 +160,7 @@ const detailsForm = (p) => ({
   dueFrom: p.dueFrom ?? "",
   dueDay: p.dueDay ? String(p.dueDay) : "",
   nextFollowUpAt: localInput(p.nextFollowUpAt),
+  followUpReason: p.followUpReason ?? "",
   amountChange: "",
   amountFrom: currentMonth(),
 });
@@ -205,6 +210,10 @@ function DetailsCard({ pledge: p, canEdit, canEditOrigin, onChanged }) {
     if (form.nextFollowUpAt !== was.nextFollowUpAt) {
       pledge.nextFollowUpAt = form.nextFollowUpAt ? new Date(form.nextFollowUpAt).toISOString() : null;
     }
+    const reason = form.followUpReason.trim();
+    if (reason && !form.nextFollowUpAt) return setError(new Error("Choose when to reach out, or clear the reason."));
+    // Sent with a new date too: moving the date drops a reason that isn't sent again.
+    if (form.nextFollowUpAt && (reason !== was.followUpReason || pledge.nextFollowUpAt)) pledge.followUpReason = reason || null;
 
     setBusy(true);
     try {
@@ -273,9 +282,14 @@ function DetailsCard({ pledge: p, canEdit, canEditOrigin, onChanged }) {
             </Field>
           )}
           {!CLOSED.includes(p.status) && (
-            <Field label="Next follow-up" hint="Leave empty for none.">
-              <input type="datetime-local" value={form.nextFollowUpAt} onChange={set("nextFollowUpAt")} />
-            </Field>
+            <>
+              <Field label="Next follow-up" hint="Leave empty for none.">
+                <input type="datetime-local" value={form.nextFollowUpAt} onChange={set("nextFollowUpAt")} />
+              </Field>
+              <Field label="Why then (optional)" hint="Shown on the Reach out later list.">
+                <input maxLength={200} value={form.followUpReason} onChange={set("followUpReason")} placeholder="e.g. after his exams" />
+              </Field>
+            </>
           )}
         </div>
         {askAmountChange && (
@@ -373,7 +387,12 @@ function DetailsCard({ pledge: p, canEdit, canEditOrigin, onChanged }) {
         <dt>Last contact</dt>
         <dd>{formatDateTime(p.lastContactAt)}</dd>
         <dt>Next follow-up</dt>
-        <dd>{p.nextFollowUpAt && !p.flag ? <DueBadge due={dueLabel(p.nextFollowUpAt)} /> : "None scheduled"}</dd>
+        <dd>
+          {p.nextFollowUpAt && !p.flag ? <DueBadge due={dueLabel(p.nextFollowUpAt)} /> : "None scheduled"}
+          {p.nextFollowUpAt && p.followUpReason && <div className="p-muted">{p.followUpReason}</div>}
+        </dd>
+        <dt>How likely</dt>
+        <dd>{canEdit ? <LikelihoodPicker pledge={p} onChanged={onChanged} /> : (LIKELIHOOD_LABELS[p.likelihood] ?? "Not set")}</dd>
         <dt>Assigned to</dt>
         <dd>{p.assignee?.name ?? "Nobody yet"}</dd>
       </dl>
@@ -398,6 +417,141 @@ function DetailsCard({ pledge: p, canEdit, canEditOrigin, onChanged }) {
           <span className="p-label">Their message</span>
           {p.message}
         </blockquote>
+      )}
+    </section>
+  );
+}
+
+/** Saves as soon as it's picked; it's a judgement call, changed often. */
+function LikelihoodPicker({ pledge, onChanged }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function change(e) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api(`/pledges/${pledge._id}`, { method: "PATCH", body: { likelihood: e.target.value || null } });
+      onChanged();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <select aria-label="How likely to give" value={pledge.likelihood ?? ""} onChange={change} disabled={busy}>
+        <option value="">Not set</option>
+        {LIKELIHOODS.map((l) => (
+          <option key={l} value={l}>
+            {LIKELIHOOD_LABELS[l]}
+          </option>
+        ))}
+      </select>
+      <ErrorNote error={error} />
+    </>
+  );
+}
+
+function NotesCard({ pledge, user, onChanged }) {
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const isAdmin = can(user, "pledges.manage");
+
+  async function run(request) {
+    setError(null);
+    setBusy(true);
+    try {
+      await request();
+      onChanged();
+      return true;
+    } catch (err) {
+      setError(err);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function add(e) {
+    e.preventDefault();
+    if (!text.trim()) return setError(new Error("Write the note first."));
+    if (await run(() => api(`/pledges/${pledge._id}/notes`, { method: "POST", body: { text: text.trim() } }))) setText("");
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    if (!editing.text.trim()) return setError(new Error("A note can't be empty; delete it instead."));
+    if (await run(() => api(`/pledges/${pledge._id}/notes/${editing.id}`, { method: "PATCH", body: { text: editing.text.trim() } }))) setEditing(null);
+  }
+
+  function remove(note) {
+    if (!window.confirm("Delete this note?")) return;
+    run(() => api(`/pledges/${pledge._id}/notes/${note._id}`, { method: "DELETE" }));
+  }
+
+  return (
+    <section className="p-card" aria-label="Notes">
+      <h2>Notes about {pledge.sevak?.name.split(" ")[0] ?? "this sevak"}</h2>
+      <form className="p-form" onSubmit={add}>
+        <textarea
+          rows="2"
+          maxLength={2000}
+          aria-label="New note"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Anything worth remembering: family, preferences, when to call…"
+        />
+        <button className="pbtn pbtn-small" disabled={busy}>
+          Add note
+        </button>
+      </form>
+      <ErrorNote error={error} />
+      {pledge.notes.length > 0 && (
+        <ul className="notes">
+          {pledge.notes.map((n) => {
+            const mine = n.by === user._id;
+            return (
+              <li key={n._id}>
+                {editing?.id === n._id ? (
+                  <form className="p-form" onSubmit={save}>
+                    <textarea rows="2" maxLength={2000} aria-label="Edit note" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+                    <div className="btn-row">
+                      <button className="pbtn pbtn-small" disabled={busy}>
+                        Save
+                      </button>
+                      <button type="button" className="pbtn pbtn-ghost pbtn-small" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="note-text">{n.text}</p>
+                )}
+                <div className="note-meta p-muted">
+                  <span>
+                    {n.byName} · {formatDateTime(n.createdAt)}
+                    {n.editedAt && " · edited"}
+                  </span>
+                  {mine && editing?.id !== n._id && (
+                    <button type="button" className="link-btn" onClick={() => setEditing({ id: n._id, text: n.text })}>
+                      Edit
+                    </button>
+                  )}
+                  {(mine || isAdmin) && (
+                    <button type="button" className="link-btn" onClick={() => remove(n)} disabled={busy}>
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
@@ -876,7 +1030,7 @@ function FlagCard({ pledge, onChanged }) {
   );
 }
 
-const EMPTY_FOLLOWUP = { channel: "call", outcome: "", note: "", nextFollowUpAt: "" };
+const EMPTY_FOLLOWUP = { channel: "call", outcome: "", note: "", nextFollowUpAt: "", reason: "" };
 
 function FollowupForm({ pledge, onSaved }) {
   const [form, setForm] = useState(EMPTY_FOLLOWUP);
@@ -901,6 +1055,7 @@ function FollowupForm({ pledge, onSaved }) {
           outcome: form.outcome,
           note: form.note.trim(),
           nextFollowUpAt: form.nextFollowUpAt ? new Date(form.nextFollowUpAt).toISOString() : undefined,
+          reason: form.nextFollowUpAt && form.reason.trim() ? form.reason.trim() : undefined,
         },
       });
       setForm(EMPTY_FOLLOWUP);
@@ -922,9 +1077,9 @@ function FollowupForm({ pledge, onSaved }) {
       <h2>Log a follow-up</h2>
       <Field label="How did you reach out?">
         <select value={form.channel} onChange={set("channel")}>
-          {Object.entries(CHANNEL_LABELS).map(([v, l]) => (
+          {LOG_CHANNELS.map((v) => (
             <option key={v} value={v}>
-              {l}
+              {CHANNEL_LABELS[v]}
             </option>
           ))}
         </select>
@@ -946,6 +1101,11 @@ function FollowupForm({ pledge, onSaved }) {
       <Field label={needsDate ? "Call back on" : "Next follow-up (optional)"}>
         <input type="datetime-local" value={form.nextFollowUpAt} onChange={set("nextFollowUpAt")} required={needsDate} />
       </Field>
+      {form.nextFollowUpAt && (
+        <Field label="Why then (optional)" hint="Shown on the Reach out later list.">
+          <input maxLength={200} value={form.reason} onChange={set("reason")} placeholder="e.g. after his exams" />
+        </Field>
+      )}
       <ErrorNote error={error} />
       {saved && <p className="p-success" role="status">{saved}</p>}
       <button className="pbtn" disabled={busy}>
@@ -1272,7 +1432,10 @@ function History({ pledge, user, onChanged }) {
                     {CHANNEL_LABELS[item.channel]} · {OUTCOME_LABELS[item.outcome]}
                   </strong>
                   {item.note && <p>{item.note}</p>}
-                  {item.nextFollowUpAt && <span className="p-muted">Next: {formatDateTime(item.nextFollowUpAt)}</span>}
+                  <span className="p-muted">
+                    By {item.byName}
+                    {item.nextFollowUpAt && ` · Next: ${formatDateTime(item.nextFollowUpAt)}`}
+                  </span>
                 </>
               ) : (
                 <>
@@ -1281,7 +1444,7 @@ function History({ pledge, user, onChanged }) {
                   </strong>
                   <span className="p-muted">
                     {METHOD_LABELS[item.method]}
-                    {item.reference && ` · ${item.reference}`} · Receipt {item.receiptNo}
+                    {item.reference && ` · ${item.reference}`} · Receipt {item.receiptNo} · Recorded by {item.byName}
                   </span>
                 </>
               )}

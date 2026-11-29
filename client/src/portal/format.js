@@ -21,6 +21,11 @@ export const OUTCOME_LABELS = {
 };
 
 export const CHANNEL_LABELS = { call: "Phone call", whatsapp: "WhatsApp", visit: "In person", note: "Note" };
+/** "note" stays only for older follow-ups; notes about a sevak have their own card. */
+export const LOG_CHANNELS = ["call", "whatsapp", "visit"];
+
+export const LIKELIHOOD_LABELS = { very_likely: "Very likely", likely: "Likely", unsure: "Unsure", unlikely: "Unlikely" };
+export const LIKELIHOODS = Object.keys(LIKELIHOOD_LABELS);
 
 export const METHOD_LABELS = {
   ecs: "ECS auto-debit",

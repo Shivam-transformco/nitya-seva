@@ -146,8 +146,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .due-soon, .due-later { color: var(--muted); }
 
 /* Lists */
-.tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--cream-2); justify-self: start; }
-.tabs button { border: 0; background: none; padding: 8px 18px; border-radius: 999px; cursor: pointer; font-weight: 600; color: var(--muted); }
+.tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--cream-2); justify-self: start; max-width: 100%; overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 8px 18px; border-radius: 999px; cursor: pointer; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .tabs button[aria-selected="true"] { background: var(--paper); color: var(--maroon); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
 .filters { display: grid; gap: 8px; grid-template-columns: 1fr; }
 .search { display: flex; gap: 8px; }
@@ -155,6 +155,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (min-width: 760px) {
   .filters { grid-template-columns: 2fr repeat(3, 1fr); }
 }
+.amount-range { display: flex; align-items: center; gap: 6px; }
+.amount-range input { flex: 1; min-width: 0; }
+.summary { display: grid; gap: 14px; }
+.summary-totals { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.summary-totals div { display: grid; }
+.summary-totals strong { font-size: 1.5rem; line-height: 1.2; color: var(--maroon); font-variant-numeric: tabular-nums; }
+.summary-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.summary-group .p-label { margin-right: 4px; min-width: 90px; }
+.summary-chip {
+  display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--paper); font: inherit; font-size: 0.85rem; color: inherit;
+}
+.summary-chip small { color: var(--muted); }
+.summary-chip:hover { border-color: var(--saffron); }
+.summary-chip[aria-pressed="true"] { background: var(--saffron); border-color: var(--saffron); color: #fff; }
+.summary-chip[aria-pressed="true"] small { color: #fff; }
+.row-reason { font-size: 0.85rem; color: var(--saffron-dark); }
 .rows-count { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li + li { border-top: 1px solid var(--line); }
@@ -202,6 +219,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-when { font-size: 0.8rem; color: var(--muted); display: flex; gap: 10px; align-items: baseline; }
 .tl-delete { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
 .tl-delete:hover { color: #8a1c12; }
+.notes { list-style: none; margin: 16px 0 0; padding: 0; }
+.notes li { display: grid; gap: 4px; padding: 12px 0; }
+.notes li + li { border-top: 1px solid var(--line); }
+.note-text { margin: 0; white-space: pre-wrap; }
+.note-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.85rem; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.link-btn:hover { color: var(--maroon); }
 
 /* Corrections and deleting */
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -236,6 +260,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .p-more-card .rows { margin-top: 12px; }
 .amount-history { margin: 8px 0 0; padding-left: 18px; }
 .amount-history li { margin: 4px 0; }
+.badge-likely-very_likely { background: #dcefe1; color: #17502c; }
+.badge-likely-likely { background: #eaf4ec; color: #2b6a40; }
+.badge-likely-unsure { background: #f4eed8; color: #6f5a12; }
+.badge-likely-unlikely { background: #f1efec; color: #6b625a; }
 .badge-mode { background: #eef0fb; color: #33408a; }
 .badge-mode-manual { background: #f1efec; color: #5b544d; }
 .badge-mandate-active { background: #e3f2e7; color: #1d5b33; }
