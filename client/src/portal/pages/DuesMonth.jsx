@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApi } from "../api";
 import { DueStateBadge, NoteText, ReasonForm, paidText } from "../dues";
 import { MODE_SHORT, OWING_STATES, addMonthsTo, currentMonth, formatINR, monthLabel, perLabel, plural } from "../format";
-import { Link } from "../router";
+import { BackLink, Link } from "../router";
 import { Empty, ErrorNote, Loading, PageHead } from "../ui";
 
 /** Every sevak with a gift due in one month: who paid, who didn't and why. */
@@ -15,7 +15,7 @@ export default function DuesMonth({ month }) {
   return (
     <>
       <p className="crumbs">
-        <Link to="/reports">← Reports</Link>
+        <BackLink to="/reports">← Reports</BackLink>
       </p>
       <PageHead
         title={monthLabel(month)}

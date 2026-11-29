@@ -830,6 +830,25 @@ test("staff keep notes about a sevak, judge how likely they are, and plan when t
   expect(after.followUpReason).toBeUndefined();
 });
 
+test("the back link on a pledge returns to the filtered list as it was", async () => {
+  await nav(admin, "Pledges").click();
+  const all = (await (await admin.request.get(`${API_URL}/api/pledges`)).json()).data.total;
+  await filterTo(admin, "Came from", "Before the website", "Google Form");
+  await expect(admin.locator(".rows-count")).not.toHaveText(`${all} pledges`);
+  const filtered = await admin.locator(".rows-count").textContent();
+  await admin.locator(".rows li a").first().click();
+  await expect(admin.getByRole("heading", { name: "Details" })).toBeVisible();
+  await admin.getByRole("link", { name: "← All pledges" }).click();
+  await expect(admin.locator(".rows-count")).toHaveText(filtered);
+  await expect(admin.locator("details.multi summary", { hasText: "Came from: 2 selected" })).toBeVisible();
+
+  // Opened from somewhere else, it goes to the whole list.
+  await nav(admin, "Dashboard").click();
+  await admin.locator(".rows li a").first().click();
+  await expect(admin.getByRole("heading", { name: "Details" })).toBeVisible();
+  await expect(admin.getByRole("link", { name: "← All pledges" })).toHaveAttribute("href", "#/pledges");
+});
+
 test("the daily job only runs with its secret", async ({ request }) => {
   expect((await request.get(`${API_URL}/api/cron/daily`)).status()).toBe(403);
   const res = await request.get(`${API_URL}/api/cron/daily`, {

@@ -33,7 +33,7 @@ import {
   waLink,
 } from "../format";
 import { DuesCard } from "../dues";
-import { Link, navigate } from "../router";
+import { BackLink, Link, goBack } from "../router";
 import { DueBadge, Empty, ErrorNote, Field, LikelihoodBadge, Loading, ModeBadge, OriginBadge, StatusBadge } from "../ui";
 
 /** Cancelled pledges were confirmed once, so their earlier payments can still be entered. */
@@ -59,7 +59,7 @@ export default function PledgeDetail({ id, user }) {
   return (
     <>
       <p className="crumbs">
-        <Link to="/pledges">← {isAdmin ? "All pledges" : "My sevaks"}</Link>
+        <BackLink to="/pledges">← {isAdmin ? "All pledges" : "My sevaks"}</BackLink>
       </p>
       <div className="detail-head">
         <div>
@@ -112,7 +112,7 @@ export default function PledgeDetail({ id, user }) {
           {access.manage && <CounterCard pledge={p} onChanged={reload} />}
           {access.work && <FlagCard pledge={p} onChanged={reload} />}
           {access.manage && p.sevak && <MergeCard pledge={p} onMerged={reload} />}
-          {access.manage && <DeleteCard pledge={p} onDeleted={() => navigate("/pledges")} />}
+          {access.manage && <DeleteCard pledge={p} onDeleted={() => goBack("/pledges")} />}
         </div>
 
         <div className="detail-col">

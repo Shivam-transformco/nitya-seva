@@ -9,6 +9,44 @@ function readHash() {
 }
 
 const hashOf = (url) => new URL(url).hash || "#/";
+const pathOf = (hash) => hash.replace(/^#/, "").split("?")[0] || "/";
+
+/**
+ * The page at each step of this tab's history (by `history.state.idx`), so a "←" link can tell whether the
+ * page before was the one it points to. Kept in sessionStorage so it survives a reload.
+ */
+const VISITED_KEY = "portal-visited";
+let visited = {};
+let currentIdx;
+try {
+  visited = JSON.parse(sessionStorage.getItem(VISITED_KEY) ?? "{}");
+} catch {
+  visited = {};
+}
+
+/** Numbers a new history entry (one following the current) or picks up the number of one we went back or forward to. */
+function trackEntry() {
+  let idx = window.history.state?.idx;
+  if (typeof idx !== "number") {
+    idx = currentIdx === undefined ? 0 : currentIdx + 1;
+    window.history.replaceState({ ...window.history.state, idx }, "");
+    for (const k of Object.keys(visited)) if (Number(k) >= idx) delete visited[k];
+  }
+  visited[idx] = window.location.hash || "#/";
+  currentIdx = idx;
+  try {
+    sessionStorage.setItem(VISITED_KEY, JSON.stringify(visited));
+  } catch {
+    // Private browsing: "←" links just go to their page.
+  }
+}
+if (typeof window !== "undefined") trackEntry();
+
+/** The page just before this one in the tab's history, if it's `to`'s page (with whatever filters it had). */
+function previousIf(to) {
+  const prev = visited[currentIdx - 1];
+  return prev && pathOf(prev) === pathOf(to) ? prev : null;
+}
 
 /** Where each page was scrolled to when it was left, so back and forward return to the same spot. */
 const scrollPositions = new Map();
@@ -48,6 +86,7 @@ export function useRoute() {
     const onChange = (e) => {
       // The browser doesn't scroll for a hash change, so this is still the old page's position.
       scrollPositions.set(hashOf(e.oldURL), window.scrollY);
+      trackEntry();
       setRoute(readHash());
       const saved = scrollPositions.get(hashOf(e.newURL));
       if (!followingLink && saved) restoreScroll(saved);
@@ -63,6 +102,30 @@ export function useRoute() {
 export function navigate(to) {
   markLink(to);
   window.location.hash = to;
+}
+
+/** Back to `to`'s page as it was left (filters, scroll) if that's where we came from; otherwise to `to`. */
+export function goBack(to) {
+  if (previousIf(to)) window.history.back();
+  else navigate(to);
+}
+
+/** A "←" link that behaves like the browser's back button when the page before is the one it points to. */
+export function BackLink({ to, ...props }) {
+  const prev = previousIf(to);
+  return (
+    <a
+      href={prev ?? `#${to}`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (prev) {
+          e.preventDefault();
+          window.history.back();
+        } else markLink(to);
+      }}
+      {...props}
+    />
+  );
 }
 
 export function Link({ to, onClick, ...props }) {

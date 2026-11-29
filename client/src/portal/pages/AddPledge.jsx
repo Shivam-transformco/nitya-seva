@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { api, useApi } from "../api";
 import { FREQUENCIES, MANUAL_ORIGINS, ORIGIN_LABELS, STATUS_LABELS, currentMonth } from "../format";
-import { Link, navigate } from "../router";
+import { BackLink, Link, navigate } from "../router";
 import { ErrorNote, Field, PageHead } from "../ui";
 
 const DEFAULT_SEVA = "Prachar Sahyog Seva";
@@ -88,7 +88,7 @@ export default function AddPledge() {
   return (
     <>
       <p className="crumbs">
-        <Link to="/pledges">← All pledges</Link>
+        <BackLink to="/pledges">← All pledges</BackLink>
       </p>
       <PageHead title="Add a pledge" sub="For sevaks who didn't come through the website: earlier givers, Google Form responses, or offers made in person." />
       {added && (

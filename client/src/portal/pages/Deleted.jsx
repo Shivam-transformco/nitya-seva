@@ -12,7 +12,7 @@ import {
   monthLabel,
   plural,
 } from "../format";
-import { Link, navigate } from "../router";
+import { BackLink, Link, navigate } from "../router";
 import { Empty, ErrorNote, Loading, PageHead, Pager } from "../ui";
 
 const KINDS = [
@@ -78,7 +78,7 @@ export default function Deleted({ params, user }) {
   return (
     <>
       <p className="crumbs">
-        <Link to="/pledges">← All pledges</Link>
+        <BackLink to="/pledges">← All pledges</BackLink>
       </p>
       <PageHead title="Recently deleted" sub="Pledges, payments and follow-ups staff have deleted. Restore puts them back exactly as they were." />
 

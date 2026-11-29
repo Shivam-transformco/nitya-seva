@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { qs, useApi } from "../api";
 import { METHOD_LABELS, currentFy, formatDate, formatINR, fyLabel, monthLabel, plural } from "../format";
-import { Link, navigate } from "../router";
+import { BackLink, Link, navigate } from "../router";
 import { Empty, ErrorNote, Loading, PageHead } from "../ui";
 
 /** Financial years from when the portal started to now. */
@@ -31,7 +31,7 @@ export default function Statements({ params }) {
   return (
     <>
       <p className="crumbs">
-        <Link to="/reports">← Reports</Link>
+        <BackLink to="/reports">← Reports</BackLink>
       </p>
       <PageHead title="Yearly statements" sub="What each sevak gave in a financial year, by the date it was received. Open one to print it for them." />
       <div className="filters">
@@ -99,7 +99,7 @@ export function Statement({ sevakId, params }) {
   return (
     <>
       <p className="crumbs">
-        <Link to={`/statements?fy=${fy}`}>← Yearly statements</Link>
+        <BackLink to={`/statements?fy=${fy}`}>← Yearly statements</BackLink>
       </p>
       <div className="btn-row no-print">
         <FySelect fy={fy} onChange={(y) => navigate(`/statements/${sevakId}?fy=${y}`)} />
