@@ -319,7 +319,7 @@ export default function Pledges({ params, user }) {
         <MultiSelect
           label="How likely"
           allLabel="Any level"
-          options={[...LIKELIHOODS.map((l) => [l, LIKELIHOOD_LABELS[l]]), ["none", "Level not set"]]}
+          options={[["giving", LIKELIHOOD_LABELS.giving], ...LIKELIHOODS.map((l) => [l, LIKELIHOOD_LABELS[l]]), ["none", "Level not set"]]}
           selected={listOf(filters.likelihood)}
           onChange={(l) => update({ likelihood: l.join(",") })}
         />

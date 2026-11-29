@@ -1,6 +1,6 @@
 import { ObjectId, type Document, type Filter } from "mongodb";
 import { collections } from "../../db/mongo.js";
-import { LIKELIHOODS, type PledgeDoc } from "../../domain/types.js";
+import { GIVING, LIKELIHOODS, type PledgeDoc } from "../../domain/types.js";
 
 export async function insert(pledge: Omit<PledgeDoc, "_id" | "createdAt" | "updatedAt">, at = new Date()): Promise<PledgeDoc> {
   const doc: PledgeDoc = { ...pledge, _id: new ObjectId(), createdAt: at, updatedAt: at };
@@ -43,11 +43,12 @@ function sortStages(sort: PledgeSort): Document[] {
         { $addFields: { _key: { $first: "$_paid.month" } } },
         { $sort: { _key: 1, createdAt: 1 } },
       ];
-    // Best first; not judged yet last.
+    // Already giving, then best first; not judged yet last.
     case "likelihood":
       return [
         { $addFields: { _key: { $indexOfArray: [LIKELIHOODS, "$likelihood"] } } },
         { $addFields: { _key: { $cond: [{ $gte: ["$_key", 0] }, "$_key", LIKELIHOODS.length] } } },
+        { $addFields: { _key: { $cond: [{ $eq: ["$status", "confirmed"] }, -1, "$_key"] } } },
         { $sort: { _key: 1, createdAt: -1 } },
       ];
     default:
@@ -74,10 +75,16 @@ export async function list(filter: Filter<PledgeDoc>, opts: { skip: number; limi
 
 type Bucket = { _id: string | null; count: number; monthly: number };
 
+const GROUP_BY = {
+  status: "$status",
+  likelihood: { $cond: [{ $eq: ["$status", "confirmed"] }, GIVING, "$likelihood"] },
+  "paymentSetup.mode": "$paymentSetup.mode",
+};
+
 /** How many pledges match `filter`, and their ₹ a month, for each value of `field` (null: all together). */
-export async function split(filter: Filter<PledgeDoc>, field: "status" | "likelihood" | "paymentSetup.mode" | null) {
+export async function split(filter: Filter<PledgeDoc>, field: keyof typeof GROUP_BY | null) {
   return (await collections.pledges())
-    .aggregate<Bucket>([{ $match: filter }, { $group: { _id: field && `$${field}`, count: { $sum: 1 }, monthly: { $sum: monthly } } }])
+    .aggregate<Bucket>([{ $match: filter }, { $group: { _id: field && GROUP_BY[field], count: { $sum: 1 }, monthly: { $sum: monthly } } }])
     .toArray();
 }
 

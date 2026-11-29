@@ -26,6 +26,8 @@ export const LOGGABLE_CHANNELS = ["call", "whatsapp", "visit"] as const satisfie
 /** Staff's sense of how likely a sevak is to give, best first. */
 export const LIKELIHOODS = ["very_likely", "likely", "unsure", "unlikely"] as const;
 export type Likelihood = (typeof LIKELIHOODS)[number];
+/** Shown as the level of every confirmed pledge; never stored, so it can't drift from the status. */
+export const GIVING = "giving";
 
 export const FOLLOWUP_OUTCOMES = ["reached", "no_answer", "callback", "confirmed", "declined"] as const;
 export type FollowupOutcome = (typeof FOLLOWUP_OUTCOMES)[number];

@@ -24,8 +24,9 @@ export const CHANNEL_LABELS = { call: "Phone call", whatsapp: "WhatsApp", visit:
 /** "note" stays only for older follow-ups; notes about a sevak have their own card. */
 export const LOG_CHANNELS = ["call", "whatsapp", "visit"];
 
-export const LIKELIHOOD_LABELS = { very_likely: "Very likely", likely: "Likely", unsure: "Unsure", unlikely: "Unlikely" };
-export const LIKELIHOODS = Object.keys(LIKELIHOOD_LABELS);
+/** "giving" is every confirmed pledge's level, set by the server; staff choose among the rest. */
+export const LIKELIHOOD_LABELS = { giving: "Already giving", very_likely: "Very likely", likely: "Likely", unsure: "Unsure", unlikely: "Unlikely" };
+export const LIKELIHOODS = ["very_likely", "likely", "unsure", "unlikely"];
 
 export const METHOD_LABELS = {
   ecs: "ECS auto-debit",

@@ -77,8 +77,9 @@ export function MultiSelect({ label, allLabel, options, selected, onChange }) {
   );
 }
 
+/** Nothing for confirmed pledges: their status badge already says so. */
 export function LikelihoodBadge({ likelihood }) {
-  return likelihood ? <span className={`badge badge-likely badge-likely-${likelihood}`}>{LIKELIHOOD_LABELS[likelihood]}</span> : null;
+  return likelihood && likelihood !== "giving" ? <span className={`badge badge-likely badge-likely-${likelihood}`}>{LIKELIHOOD_LABELS[likelihood]}</span> : null;
 }
 
 export function DueBadge({ due }) {

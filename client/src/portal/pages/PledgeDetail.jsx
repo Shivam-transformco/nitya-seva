@@ -392,7 +392,18 @@ function DetailsCard({ pledge: p, canEdit, canEditOrigin, onChanged }) {
           {p.nextFollowUpAt && p.followUpReason && <div className="p-muted">{p.followUpReason}</div>}
         </dd>
         <dt>How likely</dt>
-        <dd>{canEdit ? <LikelihoodPicker pledge={p} onChanged={onChanged} /> : (LIKELIHOOD_LABELS[p.likelihood] ?? "Not set")}</dd>
+        <dd>
+          {p.likelihood === "giving" ? (
+            <>
+              {LIKELIHOOD_LABELS.giving}
+              <div className="p-muted">While the seva is confirmed</div>
+            </>
+          ) : canEdit ? (
+            <LikelihoodPicker pledge={p} onChanged={onChanged} />
+          ) : (
+            (LIKELIHOOD_LABELS[p.likelihood] ?? "Not set")
+          )}
+        </dd>
         <dt>Assigned to</dt>
         <dd>{p.assignee?.name ?? "Nobody yet"}</dd>
       </dl>

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   AUTO_DEBIT_MODES,
   FREQUENCIES,
+  GIVING,
   LIKELIHOODS,
   MANDATE_STATUSES,
   MANUAL_ORIGINS,
@@ -39,7 +40,8 @@ export const listPledgesQuery = pagination.extend({
   /** Only pledges with a gift overdue or missed. */
   overdue: z.enum(["true"]).optional(),
   /** "none" = not judged yet. */
-  likelihood: anyOf(z.enum([...LIKELIHOODS, "none"])).optional(),
+  /** "giving" = confirmed; the others only match pledges not confirmed yet. */
+  likelihood: anyOf(z.enum([GIVING, ...LIKELIHOODS, "none"])).optional(),
   /** Bounds on the monthly equivalent, in rupees. */
   minAmount: z.coerce.number().int().min(0).optional(),
   maxAmount: z.coerce.number().int().min(0).optional(),

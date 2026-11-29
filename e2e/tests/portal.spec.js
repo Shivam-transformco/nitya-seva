@@ -785,9 +785,11 @@ test("staff keep notes about a sevak, judge how likely they are, and plan when t
   expect((await devotee.request.patch(noteUrl, { data: { text: "Changed" } })).status()).toBe(403);
   expect((await devotee.request.delete(noteUrl)).status()).toBe(403);
 
-  await admin.getByLabel("How likely to give").selectOption("very_likely");
-  await expect(admin.locator(".detail-sub")).toContainText("Very likely");
+  // A confirmed pledge is "Already giving"; its level isn't picked by hand.
   const details = admin.locator(".p-card", { has: admin.getByRole("heading", { name: "Details" }) });
+  await expect(details).toContainText("Already giving");
+  await expect(admin.getByLabel("How likely to give")).toHaveCount(0);
+  expect((await admin.request.patch(`${API_URL}/api/pledges/${id}`, { data: { likelihood: "unsure" } })).status()).toBe(400);
   await details.getByRole("button", { name: "Edit" }).click();
   const form = admin.getByRole("form", { name: "Edit details" });
   await form.getByLabel("Next follow-up").fill("2030-06-01T10:00");
@@ -799,28 +801,35 @@ test("staff keep notes about a sevak, judge how likely they are, and plan when t
   await admin.getByRole("tab", { name: "Reach out later" }).click();
   const row = admin.getByRole("link", { name: new RegExp(SEVAK.name) });
   await expect(row).toContainText("Reach out 1 Jun 2030: After his exams");
-  await expect(row).toContainText("Very likely");
 
-  await admin.getByRole("tab", { name: "All" }).click();
-  await expect(admin.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+  // Levels are picked for pledges not confirmed yet.
+  const get = async (path) => (await (await admin.request.get(`${API_URL}/api/pledges${path}`)).json()).data;
+  const open = (await get("?status=new,contacted")).items[0];
+  await admin.goto(`/portal/#/pledges/${open._id}`);
+  await admin.getByLabel("How likely to give").selectOption("very_likely");
+  await expect(admin.locator(".detail-sub")).toContainText("Very likely");
+
+  await nav(admin, "Pledges").click();
   await filterTo(admin, "How likely", "Very likely");
   await expect(admin.locator(".rows li")).toHaveCount(1);
+  await expect(admin.locator(".rows li")).toContainText(open.sevak.name);
   const summary = admin.getByRole("region", { name: "Where these pledges stand" });
-  await expect(summary).toContainText("₹1,200a month confirmed (1 sevak)");
   // The other levels stay on offer, so a second one can be added.
   await expect(summary.getByRole("button", { name: /^Very likely/ })).toHaveAttribute("aria-pressed", "true");
-  await summary.getByRole("button", { name: /^Not set/ }).click();
-  await expect(summary.getByRole("button", { name: /^Not set/ })).toHaveAttribute("aria-pressed", "true");
+  await summary.getByRole("button", { name: /^Already giving/ }).click();
+  await expect(summary.getByRole("button", { name: /^Already giving/ })).toHaveAttribute("aria-pressed", "true");
   await expect(admin.locator("details.multi summary", { hasText: "How likely: 2 selected" })).toBeVisible();
-  await summary.getByRole("button", { name: /^Not set/ }).click();
+  await expect(admin.getByRole("link", { name: new RegExp(SEVAK.name) })).toBeVisible();
+  await summary.getByRole("button", { name: /^Already giving/ }).click();
   await expect(admin.locator(".rows li")).toHaveCount(1);
-  await admin.getByLabel("Amount a month from").fill("1500");
+  await admin.getByLabel("Amount a month from").fill("9999999");
   await admin.getByLabel("Amount a month from").press("Enter");
   await expect(admin.getByText("No pledges match.")).toBeVisible();
   await expect(summary).toContainText("0pledges");
 
-  const get = async (path) => (await (await admin.request.get(`${API_URL}/api/pledges${path}`)).json()).data;
-  expect((await get("?sort=likelihood")).items[0].sevak.name).toBe(SEVAK.name);
+  const byLevel = (await get("?sort=likelihood")).items;
+  expect(byLevel[0].likelihood).toBe("giving");
+  expect(byLevel.find((p) => p.likelihood !== "giving")._id).toBe(open._id);
   for (const sort of ["amount", "lastContact", "lastPaid"]) expect((await get(`?sort=${sort}`)).items.length).toBeGreaterThan(0);
   expect((await get("?quietDays=7")).items.some((p) => p.sevak.name === SEVAK.name)).toBe(false);
 

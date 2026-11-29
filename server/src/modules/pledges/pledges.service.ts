@@ -1,7 +1,16 @@
 import type { Filter, ObjectId } from "mongodb";
 import type { z } from "zod";
 import { ASSIGNABLE_ROLES, can } from "../../domain/permissions.js";
-import type { PaymentSetup, PledgeDoc, PledgeFlagReason, PledgeStatus, Schedule, SevakDoc, StatusChange } from "../../domain/types.js";
+import {
+  GIVING,
+  type PaymentSetup,
+  type PledgeDoc,
+  type PledgeFlagReason,
+  type PledgeStatus,
+  type Schedule,
+  type SevakDoc,
+  type StatusChange,
+} from "../../domain/types.js";
 import { endOfIstDay, istMonth, monthName } from "../../lib/dates.js";
 import { badRequest, conflict, forbidden, notFound } from "../../lib/errors.js";
 import type { Actor } from "../../middleware/auth.js";
@@ -68,6 +77,7 @@ async function withPeople(pledges: PledgeDoc[]) {
       ...p,
       origin: originOf(p),
       monthly: p.monthly ?? p.amount,
+      likelihood: p.status === "confirmed" ? GIVING : p.likelihood,
       sevak: sevak ? { _id: sevak._id, name: sevak.name, phone: sevak.phone, email: sevak.email, otherPhones: sevak.otherPhones ?? [] } : null,
       assignee: p.assignedTo ? { _id: p.assignedTo, name: nameOf(p.assignedTo) } : null,
       flag: p.flag ? { ...p.flag, byName: nameOf(p.flag.by) } : null,
@@ -104,7 +114,11 @@ async function filterFor(actor: Actor, q: ListQuery): Promise<Filter<PledgeDoc>>
   anyOf(q.origin, originFilter);
   if (q.frequency) filter.frequency = { $in: q.frequency };
   if (q.q) filter.sevakId = { $in: await sevaksRepo.searchIds(q.q) };
-  anyOf(q.likelihood, (l) => (l === "none" ? { likelihood: { $exists: false } } : { likelihood: l }));
+  anyOf(q.likelihood, (l) =>
+    l === GIVING
+      ? { status: "confirmed" }
+      : { status: { $ne: "confirmed" }, likelihood: l === "none" ? { $exists: false } : l },
+  );
   if (q.minAmount !== undefined || q.maxAmount !== undefined) {
     const range = { ...(q.minAmount !== undefined ? { $gte: q.minAmount } : {}), ...(q.maxAmount !== undefined ? { $lte: q.maxAmount } : {}) };
     and.push({ $or: [{ monthly: range }, { monthly: { $exists: false }, amount: range }] });
@@ -326,6 +340,9 @@ export async function edit(actor: Actor, id: ObjectId, input: z.infer<typeof edi
     // A moved date drops the old reason unless it's given again.
     if (reason !== pledge.followUpReason || set.nextFollowUpAt) set.followUpReason = reason;
   } else if (reason !== undefined && pledge.followUpReason) unset.push("followUpReason");
+  if (input.likelihood !== undefined && pledge.status === "confirmed") {
+    throw badRequest("A confirmed pledge is already giving; its level is set until it's paused or cancelled.");
+  }
   if (input.likelihood === null) {
     if (pledge.likelihood) unset.push("likelihood");
   } else if (input.likelihood && input.likelihood !== pledge.likelihood) set.likelihood = input.likelihood;
