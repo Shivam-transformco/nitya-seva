@@ -8,6 +8,7 @@ const ACTION_LABELS = {
   "auth.password_change": "Changed their password",
   "user.create": "Added a staff member",
   "user.update": "Changed a staff account",
+  "user.delete": "Deleted a staff account",
   "pledge.create": "Added a pledge",
   "pledge.edit": "Edited a pledge",
   "pledge.status": "Changed a status",
