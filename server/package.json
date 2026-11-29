@@ -15,7 +15,8 @@
     "migrate": "tsx --env-file=.env scripts/migrate-submissions.ts",
     "create-admin": "tsx --env-file=.env scripts/create-admin.ts",
     "set-role": "tsx --env-file=.env scripts/set-role.ts",
-    "backfill-schedules": "tsx --env-file=.env scripts/backfill-schedules.ts"
+    "backfill-schedules": "tsx --env-file=.env scripts/backfill-schedules.ts",
+    "backfill-likelihood": "tsx --env-file=.env scripts/backfill-likelihood.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
