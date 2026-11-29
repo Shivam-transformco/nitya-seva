@@ -24,6 +24,11 @@ describe("permissions", () => {
     expect(permissionsFor("followup")).toEqual([]);
   });
 
+  it("lets lead devotees see everything but change only their own pledges", () => {
+    expect(permissionsFor("lead")).toEqual(["pledges.viewAll", "statements.view", "reports.view"]);
+    expect(canManageRole("admin", "lead")).toBe(true);
+  });
+
   it("stops admins managing admins or owners", () => {
     expect(canManageRole("admin", "followup")).toBe(true);
     expect(canManageRole("admin", "accounts")).toBe(true);

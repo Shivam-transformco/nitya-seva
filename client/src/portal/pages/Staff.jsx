@@ -8,6 +8,7 @@ const ROLE_HINTS = {
   admin: "Sees and works every pledge, assigns sevaks, runs the counter and adds staff below admin.",
   accounts: "Sees every pledge and records payments. Can't change statuses or assign sevaks.",
   viewer: "Sees the dashboard and reports only, with no sevak names or phone numbers.",
+  lead: "Works the sevaks assigned to them, and can see every other pledge, dues, statements and reports without changing them.",
   followup: "Sees only the sevaks assigned to them.",
 };
 

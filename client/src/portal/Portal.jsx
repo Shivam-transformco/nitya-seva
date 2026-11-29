@@ -148,8 +148,8 @@ function Page({ path, params, user, onUser }) {
   if (pledgeId && worksPledges) return <PledgeDetail id={pledgeId} user={user} />;
   if (dueMonth && worksPledges) return <DuesMonth key={dueMonth} month={dueMonth} />;
   if (path === "/overdue" && worksPledges) return <Overdue user={user} />;
-  if (path === "/statements" && can(user, "payments.manage")) return <Statements params={params} />;
-  if (sevakId && can(user, "payments.manage")) return <Statement sevakId={sevakId} params={params} />;
+  if (path === "/statements" && can(user, "statements.view")) return <Statements params={params} />;
+  if (sevakId && can(user, "statements.view")) return <Statement sevakId={sevakId} params={params} />;
   if (path === "/" && can(user, "reports.view")) return <Dashboard user={user} />;
   if ((path === "/" || path === "/pledges") && worksPledges) return <Pledges params={params} user={user} />;
   if (path === "/pledges/new" && can(user, "pledges.manage")) return <AddPledge user={user} />;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, useApi } from "../api";
 import {
+  ASSIGNABLE_ROLES,
   AUTO_DEBIT_MODES,
   CHANNEL_LABELS,
   FLAG_LABELS,
@@ -891,9 +892,6 @@ function PaymentSetupCard({ pledge, canEdit, onChanged }) {
     </form>
   );
 }
-
-/** Accounts and viewers don't do follow-ups, so they aren't offered. */
-const ASSIGNABLE_ROLES = ["owner", "admin", "followup"];
 
 function AssignCard({ pledge, onChanged }) {
   const staff = useApi("/users");

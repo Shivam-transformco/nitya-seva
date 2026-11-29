@@ -55,7 +55,7 @@ export function createApp() {
   app.use("/api/deleted", ...staff, requirePermission("bin.manage"), binRouter);
   app.use("/api/audit", ...staff, requirePermission("audit.view"), auditRouter);
   app.use("/api/dues", ...staff, duesRouter);
-  app.use("/api/statements", ...staff, requirePermission("payments.manage"), statementsRouter);
+  app.use("/api/statements", ...staff, requirePermission("statements.view"), statementsRouter);
   app.use("/api/cron", cronRouter);
 
   app.use(notFoundHandler);

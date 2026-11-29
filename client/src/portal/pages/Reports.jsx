@@ -92,7 +92,7 @@ export default function Reports({ user }) {
                 Missed payments
               </Link>
             )}
-            {can(user, "payments.manage") && (
+            {can(user, "statements.view") && (
               <Link className="pbtn pbtn-ghost" to="/statements">
                 Yearly statements
               </Link>

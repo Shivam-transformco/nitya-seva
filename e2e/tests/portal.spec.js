@@ -495,13 +495,34 @@ test("only owners manage admins; accounts and viewers see just their part", asyn
   expect((await asViewer.get("/api/reports/pledges.csv")).status()).toBe(403);
   expect((await asViewer.get(`/api/pledges/${pledgeId}`)).status()).toBe(404);
   expect((await (await asViewer.get("/api/pledges")).json()).data.total).toBe(0);
-  await Promise.all([asAdmin.dispose(), asAccounts.dispose(), asViewer.dispose()]);
+
+  // Lead devotees see everything, but change only the pledges given to them.
+  const asLead = await add("Lalita Lead", "lead");
+  const everyone = (await (await admin.request.get(`${API_URL}/api/pledges?pageSize=100`)).json()).data;
+  expect((await (await asLead.get("/api/pledges")).json()).data.total).toBe(everyone.total);
+  expect((await (await asLead.get(`/api/pledges/${pledgeId}`)).json()).data.access).toEqual({ work: false, payments: false, manage: false });
+  expect((await asLead.patch(`/api/pledges/${pledgeId}/status`, { data: { status: "paused" } })).status()).toBe(403);
+  expect((await asLead.post(`/api/pledges/${pledgeId}/payments`, { data: { amount: 100, month: lastMonth(), method: "upi" } })).status()).toBe(403);
+  const leadNote = await asLead.post(`/api/pledges/${pledgeId}/notes`, { data: { text: "Met him at the Sunday feast." } });
+  expect(leadNote.status()).toBe(201);
+  expect((await asLead.delete(`/api/pledges/${pledgeId}/notes/${(await leadNote.json()).data._id}`)).status()).toBe(200);
+  expect((await asLead.get("/api/reports/summary")).status()).toBe(200);
+  expect((await asLead.get("/api/statements")).status()).toBe(200);
+  expect((await asLead.get("/api/reports/pledges.csv")).status()).toBe(403);
+  expect((await asLead.get("/api/counter")).status()).toBe(403);
+  expect((await asLead.post("/api/users", { data: newUser("followup") })).status()).toBe(403);
+  const leadId = (await (await asLead.get("/api/auth/me")).json()).data._id;
+  const other = everyone.items.find((p) => p._id !== pledgeId);
+  const assign = (userId) => admin.request.patch(`${API_URL}/api/pledges/${other._id}/assign`, { data: { userId } });
+  expect((await assign(leadId)).ok()).toBe(true);
+  expect((await (await asLead.get(`/api/pledges/${other._id}`)).json()).data.access).toEqual({ work: true, payments: true, manage: false });
+  expect((await assign(other.assignee?._id ?? null)).ok()).toBe(true);
+  await Promise.all([asAdmin.dispose(), asAccounts.dispose(), asViewer.dispose(), asLead.dispose()]);
 
   await nav(admin, "Activity").click();
   await admin.getByRole("tab", { name: "Staff" }).click();
-  const newest = admin.locator(".rows li").first();
-  await expect(newest).toContainText("Asha Admin · Added a staff member");
-  await expect(newest).toContainText("role: followup");
+  await expect(admin.locator(".rows li").first()).toContainText("role: lead");
+  await expect(admin.locator(".rows li", { hasText: "Asha Admin · Added a staff member" })).toContainText("role: followup");
   await nav(admin, "Staff").click();
   await expect(admin.getByLabel("Role for Asha Admin")).toHaveValue("admin");
 });

@@ -81,7 +81,7 @@ server/
 Money is stored as **whole rupees in an integer** (all offerings are whole rupees). Dates are UTC `Date`s; months are `"YYYY-MM"` strings in IST.
 
 ### `users` (staff)
-`name, email (unique, lowercase), passwordHash, role: "owner" | "admin" | "accounts" | "viewer" | "followup", active, tokenVersion, mustChangePassword, lastLoginAt, createdAt, updatedAt`
+`name, email (unique, lowercase), passwordHash, role: "owner" | "admin" | "accounts" | "viewer" | "lead" | "followup", active, tokenVersion, mustChangePassword, lastLoginAt, createdAt, updatedAt`
 
 `tokenVersion` is embedded in the session token; bumping it (password change, deactivation) logs the user out everywhere.
 

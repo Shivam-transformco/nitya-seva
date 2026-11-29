@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { api, useApi } from "../api";
-import { FREQUENCIES, MANUAL_ORIGINS, ORIGIN_LABELS, STATUS_LABELS, currentMonth } from "../format";
+import { ASSIGNABLE_ROLES, FREQUENCIES, MANUAL_ORIGINS, ORIGIN_LABELS, STATUS_LABELS, currentMonth } from "../format";
 import { BackLink, Link, navigate } from "../router";
 import { ErrorNote, Field, PageHead } from "../ui";
 
@@ -83,7 +83,7 @@ export default function AddPledge() {
     }
   }
 
-  const assignable = staff.data?.filter((u) => u.active && ["owner", "admin", "followup"].includes(u.role)) ?? [];
+  const assignable = staff.data?.filter((u) => u.active && ASSIGNABLE_ROLES.includes(u.role)) ?? [];
 
   return (
     <>

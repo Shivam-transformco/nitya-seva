@@ -1,6 +1,6 @@
 import type { ObjectId } from "mongodb";
 
-export const ROLES = ["owner", "admin", "accounts", "viewer", "followup"] as const;
+export const ROLES = ["owner", "admin", "accounts", "viewer", "lead", "followup"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Where a pledge came from. Pledges from before this field existed are "website" or, with a legacyId, "legacy". */

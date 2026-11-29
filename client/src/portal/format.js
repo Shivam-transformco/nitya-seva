@@ -59,12 +59,14 @@ export const ROLE_LABELS = {
   admin: "Admin",
   accounts: "Accounts",
   viewer: "Viewer",
+  lead: "Lead devotee",
   followup: "Follow-up devotee",
 };
 export const ROLES = Object.keys(ROLE_LABELS);
 
 /** Mirrors the server's role table, so the portal only offers what someone may change. */
-const MANAGES = { owner: ROLES, admin: ["accounts", "viewer", "followup"] };
+const MANAGES = { owner: ROLES, admin: ["accounts", "viewer", "lead", "followup"] };
+export const ASSIGNABLE_ROLES = ["owner", "admin", "lead", "followup"];
 export const manageableRoles = (role) => MANAGES[role] ?? [];
 
 /** The server sends each signed-in user's permissions; it still checks every request itself. */
