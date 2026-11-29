@@ -110,9 +110,9 @@ function SummaryGroup({ title, buckets, labels, active, onPick }) {
 /** Where the pledges on screen stand; clicking a chip narrows the list to it. */
 function Summary({ data, filters, onFilter }) {
   if (!data) return null;
-  const giving = total(data.byStatus, ["confirmed"]);
-  const following = total(data.byStatus, ["new", "contacted"]);
-  const paused = total(data.byStatus, ["paused"]);
+  const giving = total(data.shownByStatus, ["confirmed"]);
+  const following = total(data.shownByStatus, ["new", "contacted"]);
+  const paused = total(data.shownByStatus, ["paused"]);
   return (
     <section className="p-card summary" aria-label="Where these pledges stand">
       <div className="summary-totals">

@@ -807,6 +807,13 @@ test("staff keep notes about a sevak, judge how likely they are, and plan when t
   await expect(admin.locator(".rows li")).toHaveCount(1);
   const summary = admin.getByRole("region", { name: "Where these pledges stand" });
   await expect(summary).toContainText("₹1,200a month confirmed (1 sevak)");
+  // The other levels stay on offer, so a second one can be added.
+  await expect(summary.getByRole("button", { name: /^Very likely/ })).toHaveAttribute("aria-pressed", "true");
+  await summary.getByRole("button", { name: /^Not set/ }).click();
+  await expect(summary.getByRole("button", { name: /^Not set/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(admin.locator("details.multi summary", { hasText: "How likely: 2 selected" })).toBeVisible();
+  await summary.getByRole("button", { name: /^Not set/ }).click();
+  await expect(admin.locator(".rows li")).toHaveCount(1);
   await admin.getByLabel("Amount a month from").fill("1500");
   await admin.getByLabel("Amount a month from").press("Enter");
   await expect(admin.getByText("No pledges match.")).toBeVisible();

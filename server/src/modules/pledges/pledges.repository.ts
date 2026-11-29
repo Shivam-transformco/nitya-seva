@@ -74,23 +74,11 @@ export async function list(filter: Filter<PledgeDoc>, opts: { skip: number; limi
 
 type Bucket = { _id: string | null; count: number; monthly: number };
 
-/** Totals for the pledges matching `filter`, overall and split by status, likelihood and how they pay. */
-export async function summarise(filter: Filter<PledgeDoc>) {
-  const group = (key: string) => [{ $group: { _id: key, count: { $sum: 1 }, monthly: { $sum: monthly } } }];
-  const [result] = await (await collections.pledges())
-    .aggregate<{ total: Bucket[]; status: Bucket[]; likelihood: Bucket[]; mode: Bucket[] }>([
-      { $match: filter },
-      {
-        $facet: {
-          total: group(""),
-          status: group("$status"),
-          likelihood: group("$likelihood"),
-          mode: group("$paymentSetup.mode"),
-        },
-      },
-    ])
+/** How many pledges match `filter`, and their ₹ a month, for each value of `field` (null: all together). */
+export async function split(filter: Filter<PledgeDoc>, field: "status" | "likelihood" | "paymentSetup.mode" | null) {
+  return (await collections.pledges())
+    .aggregate<Bucket>([{ $match: filter }, { $group: { _id: field && `$${field}`, count: { $sum: 1 }, monthly: { $sum: monthly } } }])
     .toArray();
-  return result ?? { total: [], status: [], likelihood: [], mode: [] };
 }
 
 /** A pledge's follow-up reason only makes sense with the date it was given for. */

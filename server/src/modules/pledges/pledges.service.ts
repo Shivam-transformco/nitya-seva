@@ -133,15 +133,30 @@ export async function list(actor: Actor, q: ListQuery) {
 
 /** Where the pledges matching the list's filters stand: how many, ₹ a month, and how that splits. */
 export async function summary(actor: Actor, q: ListQuery) {
-  const { total, status, likelihood, mode } = await repo.summarise(await filterFor(actor, q));
-  const split = (buckets: typeof status) =>
+  // Each split leaves out its own filter, so picking one status still shows the others to add.
+  const [all, withoutStatus, withoutLikelihood, withoutMode] = await Promise.all([
+    filterFor(actor, q),
+    filterFor(actor, { ...q, status: undefined }),
+    filterFor(actor, { ...q, likelihood: undefined }),
+    filterFor(actor, { ...q, mode: undefined, mandate: undefined }),
+  ]);
+  const [total, status, byStatus, byLikelihood, byMode] = await Promise.all([
+    repo.split(all, null),
+    repo.split(all, "status"),
+    repo.split(withoutStatus, "status"),
+    repo.split(withoutLikelihood, "likelihood"),
+    repo.split(withoutMode, "paymentSetup.mode"),
+  ]);
+  const keyed = (buckets: typeof status) =>
     buckets.map((b) => ({ key: b._id ?? "none", count: b.count, monthly: b.monthly })).sort((a, b) => b.monthly - a.monthly || b.count - a.count);
   return {
     count: total[0]?.count ?? 0,
     monthly: total[0]?.monthly ?? 0,
-    byStatus: split(status),
-    byLikelihood: split(likelihood),
-    byMode: split(mode),
+    /** The pledges shown, by status, for the headline totals. */
+    shownByStatus: keyed(status),
+    byStatus: keyed(byStatus),
+    byLikelihood: keyed(byLikelihood),
+    byMode: keyed(byMode),
   };
 }
 
