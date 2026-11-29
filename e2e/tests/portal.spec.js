@@ -709,6 +709,31 @@ test("yearly statements list each sevak's payments by financial year", async () 
   await expect(admin.getByRole("button", { name: "Print" })).toBeEnabled();
 });
 
+test("going back to the pledges list returns to the same spot", async () => {
+  const size = admin.viewportSize();
+  await admin.setViewportSize({ width: size.width, height: 360 });
+  await nav(admin, "Pledges").click();
+  const rows = admin.locator(".rows li");
+  await expect(rows.first()).toBeVisible();
+  await rows.last().scrollIntoViewIfNeeded();
+  const y = await admin.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(100);
+
+  await rows.last().locator("a").click();
+  await expect(admin.getByRole("heading", { name: "Details" })).toBeVisible();
+  expect(await admin.evaluate(() => window.scrollY)).toBe(0);
+  await admin.goBack();
+  await expect(rows.last()).toBeVisible();
+  await expect.poll(() => admin.evaluate(() => window.scrollY)).toBe(y);
+
+  // Following a link starts at the top.
+  await nav(admin, "Pledges").click();
+  await rows.last().locator("a").click();
+  await nav(admin, "Pledges").click();
+  await expect.poll(() => admin.evaluate(() => window.scrollY)).toBe(0);
+  await admin.setViewportSize(size);
+});
+
 test("the daily job only runs with its secret", async ({ request }) => {
   expect((await request.get(`${API_URL}/api/cron/daily`)).status()).toBe(403);
   const res = await request.get(`${API_URL}/api/cron/daily`, {
