@@ -39,6 +39,16 @@ async function signIn(page, email, password) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+/** Ticks exactly `choices` in a pledge-list filter. */
+async function filterTo(page, label, ...choices) {
+  const group = page.getByRole("group", { name: label, exact: true });
+  if (!(await group.isVisible())) await page.locator("details.multi", { has: page.locator(`[aria-label="${label}"]`) }).locator("summary").click();
+  for (const option of await group.locator("label").all()) {
+    await option.getByRole("checkbox").setChecked(choices.includes((await option.textContent()).trim()));
+  }
+  await page.locator("h1").click();
+}
+
 async function choosePassword(page, current, next) {
   await expect(page.getByRole("heading", { name: "Choose your password" })).toBeVisible();
   await page.getByLabel("Current password").fill(current);
@@ -180,7 +190,7 @@ test("the devotee records an ECS mandate and the payments that come through it",
   await expect(devotee.locator(".detail-sub .badge-mode")).toHaveText("ECS · Form submitted");
 
   await nav(devotee, "My sevaks").click();
-  await devotee.getByLabel("How they pay").selectOption("pending");
+  await filterTo(devotee, "How they pay", "Mandate not active yet");
   await expect(devotee.locator(".rows-count")).toHaveText("1 pledge");
   await devotee.getByRole("link", { name: new RegExp(SEVAK.name) }).click();
 
@@ -550,13 +560,18 @@ test("a Google Form response and an earlier giver are added by hand", async () =
   await expect(details).toContainText("1 Mar 2030");
 
   await nav(admin, "Pledges").click();
-  await admin.getByLabel("Came from").selectOption("google_form");
+  await filterTo(admin, "Came from", "Google Form");
   await expect(admin.locator(".rows-count")).toHaveText("1 pledge");
   await expect(admin.getByRole("link", { name: /Form Devotee/ })).toContainText("Amount not set");
+
+  // Several choices in one filter match any of them.
+  await filterTo(admin, "Came from", "Google Form", "Before the website");
+  await expect(admin.locator(".rows-count")).toHaveText("2 pledges");
+  await expect(admin.locator("details.multi summary", { hasText: "Came from: 2 selected" })).toBeVisible();
 });
 
 test("the same person entered twice is merged into one sevak", async () => {
-  await admin.getByLabel("Came from").selectOption("pre_website");
+  await filterTo(admin, "Came from", "Before the website");
   await admin.getByRole("link", { name: /Old Sevak/ }).click();
   const merge = admin.locator("details", { hasText: "Same person entered twice?" });
   await merge.locator("summary").click();
@@ -788,7 +803,7 @@ test("staff keep notes about a sevak, judge how likely they are, and plan when t
 
   await admin.getByRole("tab", { name: "All" }).click();
   await expect(admin.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
-  await admin.getByRole("combobox", { name: "How likely" }).selectOption("very_likely");
+  await filterTo(admin, "How likely", "Very likely");
   await expect(admin.locator(".rows li")).toHaveCount(1);
   const summary = admin.getByRole("region", { name: "Where these pledges stand" });
   await expect(summary).toContainText("₹1,200a month confirmed (1 sevak)");

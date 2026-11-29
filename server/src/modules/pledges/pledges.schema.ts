@@ -14,25 +14,32 @@ import { MONTH_RE } from "../../lib/dates.js";
 import { objectId, pagination } from "../../lib/http.js";
 import { sevakEmail, sevakName, sevakPhone } from "../public/public.schema.js";
 
+/** "a,b" in the query string: match any of them. */
+const anyOf = <T extends z.ZodType<unknown, string>>(item: T) =>
+  z
+    .string()
+    .transform((s) => [...new Set(s.split(",").filter(Boolean))])
+    .pipe(z.array(item).min(1));
+
 export const listPledgesQuery = pagination.extend({
-  status: z.enum(PLEDGE_STATUSES).optional(),
-  assignedTo: z.union([objectId, z.literal("none")]).optional(),
+  status: anyOf(z.enum(PLEDGE_STATUSES)).optional(),
+  assignedTo: anyOf(z.union([objectId, z.literal("none")])).optional(),
   /** Only pledges whose follow-up is due by the end of today (IST). */
   due: z.enum(["true", "false"]).optional(),
   /** Flagged (not genuine) pledges are left out unless asked for. */
   flagged: z.enum(["true", "false"]).default("false"),
   /** Only pledges hidden from the public counter. */
   hidden: z.enum(["true"]).optional(),
-  /** How they pay; "none" = not recorded yet. */
-  mode: z.enum([...PAYMENT_MODES, "none"]).optional(),
+  /** How they pay; "none" = not recorded yet, "pending" = an auto-debit whose mandate isn't active yet. */
+  mode: anyOf(z.enum([...PAYMENT_MODES, "none", "pending"])).optional(),
   mandate: z.enum(MANDATE_STATUSES).optional(),
-  origin: z.enum(PLEDGE_ORIGINS).optional(),
-  frequency: z.enum(FREQUENCIES).optional(),
+  origin: anyOf(z.enum(PLEDGE_ORIGINS)).optional(),
+  frequency: anyOf(z.enum(FREQUENCIES)).optional(),
   q: z.string().trim().min(2).max(100).optional(),
   /** Only pledges with a gift overdue or missed. */
   overdue: z.enum(["true"]).optional(),
   /** "none" = not judged yet. */
-  likelihood: z.enum([...LIKELIHOODS, "none"]).optional(),
+  likelihood: anyOf(z.enum([...LIKELIHOODS, "none"])).optional(),
   /** Bounds on the monthly equivalent, in rupees. */
   minAmount: z.coerce.number().int().min(0).optional(),
   maxAmount: z.coerce.number().int().min(0).optional(),

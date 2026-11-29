@@ -21,7 +21,7 @@ import {
   unpaidLabel,
 } from "../format";
 import { Link, navigate } from "../router";
-import { DueBadge, Empty, ErrorNote, LikelihoodBadge, Loading, ModeBadge, OriginBadge, PageHead, Pager, StatusBadge } from "../ui";
+import { DueBadge, Empty, ErrorNote, LikelihoodBadge, Loading, ModeBadge, MultiSelect, OriginBadge, PageHead, Pager, StatusBadge } from "../ui";
 
 const FILTER_KEYS = [
   "status",
@@ -83,6 +83,10 @@ function AmountRange({ min, max, onChange }) {
   );
 }
 
+/** Multi-choice filters travel as "a,b" in the address. */
+const listOf = (value) => (value ? value.split(",") : []);
+const toggled = (list, value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
 const total = (buckets, keys) =>
   buckets.filter((b) => keys.includes(b.key)).reduce((t, b) => ({ count: t.count + b.count, monthly: t.monthly + b.monthly }), { count: 0, monthly: 0 });
 
@@ -94,7 +98,7 @@ function SummaryGroup({ title, buckets, labels, active, onPick }) {
     <div className="summary-group">
       <span className="p-label">{title}</span>
       {sorted.map((b) => (
-        <button key={b.key} type="button" className="summary-chip" aria-pressed={active === b.key} onClick={() => onPick(active === b.key ? "" : b.key)}>
+        <button key={b.key} type="button" className="summary-chip" aria-pressed={active.includes(b.key)} onClick={() => onPick(toggled(active, b.key))}>
           {labels[b.key] ?? "Not set"} <strong>{b.count}</strong>
           {b.monthly > 0 && <small>{formatINR(b.monthly)}/mo</small>}
         </button>
@@ -131,14 +135,20 @@ function Summary({ data, filters, onFilter }) {
           </div>
         )}
       </div>
-      <SummaryGroup title="Status" buckets={data.byStatus} labels={STATUS_LABELS} active={filters.status} onPick={(status) => onFilter({ status })} />
-      <SummaryGroup title="How likely" buckets={data.byLikelihood} labels={LIKELIHOOD_LABELS} active={filters.likelihood} onPick={(likelihood) => onFilter({ likelihood })} />
+      <SummaryGroup title="Status" buckets={data.byStatus} labels={STATUS_LABELS} active={listOf(filters.status)} onPick={(s) => onFilter({ status: s.join(",") })} />
+      <SummaryGroup
+        title="How likely"
+        buckets={data.byLikelihood}
+        labels={LIKELIHOOD_LABELS}
+        active={listOf(filters.likelihood)}
+        onPick={(l) => onFilter({ likelihood: l.join(",") })}
+      />
       <SummaryGroup
         title="How they pay"
         buckets={data.byMode}
         labels={{ ...MODE_SHORT, none: "Not recorded" }}
-        active={filters.mandate ? "" : filters.mode}
-        onPick={(mode) => onFilter({ mode, mandate: "" })}
+        active={listOf(filters.mode)}
+        onPick={(m) => onFilter({ mode: m.join(","), mandate: "" })}
       />
     </section>
   );
@@ -269,66 +279,50 @@ export default function Pledges({ params, user }) {
           <input type="search" placeholder="Search name, phone or email" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
           <button className="pbtn pbtn-ghost">Search</button>
         </form>
-        <select aria-label="Status" value={filters.status} onChange={(e) => update({ status: e.target.value })}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="How they pay"
-          value={filters.mandate === "submitted" ? "pending" : filters.mode}
-          onChange={(e) =>
-            update(e.target.value === "pending" ? { mode: "", mandate: "submitted" } : { mode: e.target.value, mandate: "" })
-          }
-        >
-          <option value="">Any payment mode</option>
-          {Object.entries(MODE_LABELS).map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-          <option value="pending">Mandate not active yet</option>
-          <option value="none">Not recorded</option>
-        </select>
-        <select aria-label="Came from" value={filters.origin} onChange={(e) => update({ origin: e.target.value })}>
-          <option value="">Any source</option>
-          {Object.entries(ORIGIN_LABELS).map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select aria-label="How often" value={filters.frequency} onChange={(e) => update({ frequency: e.target.value })}>
-          <option value="">Any frequency</option>
-          {FREQUENCIES.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </select>
+        <MultiSelect
+          label="Status"
+          allLabel="All statuses"
+          options={STATUSES.map((s) => [s, STATUS_LABELS[s]])}
+          selected={listOf(filters.status)}
+          onChange={(s) => update({ status: s.join(",") })}
+        />
+        <MultiSelect
+          label="How they pay"
+          allLabel="Any payment mode"
+          options={[...Object.entries(MODE_LABELS), ["pending", "Mandate not active yet"], ["none", "Not recorded"]]}
+          selected={[...listOf(filters.mode), ...(filters.mandate === "submitted" ? ["pending"] : [])]}
+          onChange={(m) => update({ mode: m.join(","), mandate: "" })}
+        />
+        <MultiSelect
+          label="Came from"
+          allLabel="Any source"
+          options={Object.entries(ORIGIN_LABELS)}
+          selected={listOf(filters.origin)}
+          onChange={(o) => update({ origin: o.join(",") })}
+        />
+        <MultiSelect
+          label="How often"
+          allLabel="Any frequency"
+          options={FREQUENCIES.map((f) => [f, f])}
+          selected={listOf(filters.frequency)}
+          onChange={(f) => update({ frequency: f.join(",") })}
+        />
         {isAdmin && (
-          <select aria-label="Assigned to" value={filters.assignedTo} onChange={(e) => update({ assignedTo: e.target.value })}>
-            <option value="">Anyone</option>
-            <option value="none">Unassigned</option>
-            {staff.data?.map((u) => (
-              <option key={u._id} value={u._id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
+          <MultiSelect
+            label="Assigned to"
+            allLabel="Anyone"
+            options={[["none", "Unassigned"], ...(staff.data ?? []).map((u) => [u._id, u.name])]}
+            selected={listOf(filters.assignedTo)}
+            onChange={(a) => update({ assignedTo: a.join(",") })}
+          />
         )}
-        <select aria-label="How likely" value={filters.likelihood} onChange={(e) => update({ likelihood: e.target.value })}>
-          <option value="">Any level</option>
-          {LIKELIHOODS.map((l) => (
-            <option key={l} value={l}>
-              {LIKELIHOOD_LABELS[l]}
-            </option>
-          ))}
-          <option value="none">Level not set</option>
-        </select>
+        <MultiSelect
+          label="How likely"
+          allLabel="Any level"
+          options={[...LIKELIHOODS.map((l) => [l, LIKELIHOOD_LABELS[l]]), ["none", "Level not set"]]}
+          selected={listOf(filters.likelihood)}
+          onChange={(l) => update({ likelihood: l.join(",") })}
+        />
         <select aria-label="Not contacted in" value={filters.quietDays} onChange={(e) => update({ quietDays: e.target.value })}>
           <option value="">Any last contact</option>
           {QUIET_DAYS.map(([days, label]) => (

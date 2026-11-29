@@ -155,6 +155,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (min-width: 760px) {
   .filters { grid-template-columns: 2fr repeat(3, 1fr); }
 }
+.multi { position: relative; }
+.multi summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.multi summary::-webkit-details-marker { display: none; }
+.multi summary::after { content: "▾"; color: var(--muted); }
+.multi-on summary { border-color: var(--saffron); color: var(--maroon); font-weight: 600; }
+.multi-menu {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; display: grid; gap: 2px; padding: 8px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.multi-option { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.multi-option:hover { background: var(--cream); }
+.filters .multi-option input { width: 18px; min-height: 0; height: 18px; padding: 0; accent-color: var(--saffron); }
+.multi-menu .link-btn { justify-self: start; margin: 4px 8px 0; }
 .amount-range { display: flex; align-items: center; gap: 6px; }
 .amount-range input { flex: 1; min-width: 0; }
 .summary { display: grid; gap: 14px; }

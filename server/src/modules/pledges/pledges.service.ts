@@ -83,21 +83,28 @@ type ListQuery = z.infer<typeof listPledgesQuery>;
 async function filterFor(actor: Actor, q: ListQuery): Promise<Filter<PledgeDoc>> {
   const and: Filter<PledgeDoc>[] = [];
   const filter: Filter<PledgeDoc> = {};
+  /** Matches pledges meeting any one of `values`. */
+  const anyOf = <T>(values: T[] | undefined, match: (v: T) => Filter<PledgeDoc>) => {
+    if (values?.length) and.push(values.length === 1 ? match(values[0] as T) : { $or: values.map(match) });
+  };
   if (!can(actor.role, "pledges.viewAll")) filter.assignedTo = actor.id;
-  else if (q.assignedTo === "none") filter.assignedTo = { $exists: false };
-  else if (q.assignedTo) filter.assignedTo = q.assignedTo;
-  if (q.status) filter.status = q.status;
+  else anyOf(q.assignedTo, (a) => (a === "none" ? { assignedTo: { $exists: false } } : { assignedTo: a }));
+  if (q.status) filter.status = { $in: q.status };
   filter.flag = { $exists: q.flagged === "true" };
   if (q.hidden === "true") filter.hiddenFromCounter = true;
-  if (q.mode === "none") filter.paymentSetup = { $exists: false };
-  else if (q.mode) filter["paymentSetup.mode"] = q.mode;
+  anyOf(q.mode, (m) =>
+    m === "none"
+      ? { paymentSetup: { $exists: false } }
+      : m === "pending"
+        ? { "paymentSetup.mandate.status": "submitted" }
+        : { "paymentSetup.mode": m },
+  );
   if (q.mandate) filter["paymentSetup.mandate.status"] = q.mandate;
   if (q.due === "true") filter.nextFollowUpAt = { $lte: endOfIstDay() };
-  if (q.origin) and.push(originFilter(q.origin));
-  if (q.frequency) filter.frequency = q.frequency;
+  anyOf(q.origin, originFilter);
+  if (q.frequency) filter.frequency = { $in: q.frequency };
   if (q.q) filter.sevakId = { $in: await sevaksRepo.searchIds(q.q) };
-  if (q.likelihood === "none") filter.likelihood = { $exists: false };
-  else if (q.likelihood) filter.likelihood = q.likelihood;
+  anyOf(q.likelihood, (l) => (l === "none" ? { likelihood: { $exists: false } } : { likelihood: l }));
   if (q.minAmount !== undefined || q.maxAmount !== undefined) {
     const range = { ...(q.minAmount !== undefined ? { $gte: q.minAmount } : {}), ...(q.maxAmount !== undefined ? { $lte: q.maxAmount } : {}) };
     and.push({ $or: [{ monthly: range }, { monthly: { $exists: false }, amount: range }] });

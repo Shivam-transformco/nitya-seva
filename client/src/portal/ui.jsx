@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { LIKELIHOOD_LABELS, MANDATE_LABELS, MODE_SHORT, ORIGIN_LABELS, STATUS_LABELS } from "./format";
 import { Link } from "./router";
 
@@ -33,6 +34,47 @@ export function ModeBadge({ setup }) {
   const status = setup.mandate?.status;
   const text = status && status !== "active" ? `${MODE_SHORT[setup.mode]} · ${MANDATE_LABELS[status]}` : MODE_SHORT[setup.mode];
   return <span className={`badge badge-mode badge-mode-${setup.mode}${status ? ` badge-mandate-${status}` : ""}`}>{text}</span>;
+}
+
+/** A dropdown of checkboxes; ticking several matches any of them. `options` is [[value, label], ...]. */
+export function MultiSelect({ label, allLabel, options, selected, onChange }) {
+  const ref = useRef(null);
+  // Ticks show at once; the list catches up when the address changes.
+  const [ticked, setTicked] = useState(selected);
+  const key = selected.join(",");
+  useEffect(() => setTicked(key ? key.split(",") : []), [key]);
+  useEffect(() => {
+    const close = (e) => {
+      if (ref.current?.open && !ref.current.contains(e.target)) ref.current.open = false;
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+
+  const change = (next) => {
+    setTicked(next);
+    onChange(next);
+  };
+  const picked = options.filter(([v]) => ticked.includes(v));
+  const text = !picked.length ? allLabel : picked.length === 1 ? picked[0][1] : `${label}: ${picked.length} selected`;
+  return (
+    <details className={`multi${picked.length ? " multi-on" : ""}`} ref={ref}>
+      <summary>{text}</summary>
+      <div className="multi-menu" role="group" aria-label={label}>
+        {options.map(([v, l]) => (
+          <label key={v} className="multi-option">
+            <input type="checkbox" checked={ticked.includes(v)} onChange={() => change(ticked.includes(v) ? ticked.filter((t) => t !== v) : [...ticked, v])} />
+            {l}
+          </label>
+        ))}
+        {picked.length > 0 && (
+          <button type="button" className="link-btn" onClick={() => change([])}>
+            Clear
+          </button>
+        )}
+      </div>
+    </details>
+  );
 }
 
 export function LikelihoodBadge({ likelihood }) {
