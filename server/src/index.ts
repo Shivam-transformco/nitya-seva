@@ -18,6 +18,7 @@ import { notificationsRouter } from "./modules/notifications/notifications.route
 import { pledgesRouter } from "./modules/pledges/pledges.routes.js";
 import { publicRouter } from "./modules/public/public.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
+import { sheetsRouter } from "./modules/sheets/sheets.routes.js";
 import { sevaksRouter } from "./modules/sevaks/sevaks.routes.js";
 import { statementsRouter } from "./modules/statements/statements.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
@@ -60,6 +61,7 @@ export function createApp() {
   app.use("/api/messages", ...staff, requirePermission("messages.share"), messagesRouter);
   app.use("/api/cron", cronRouter);
   app.use("/api/shortcut", shortcutRouter);
+  app.use("/api/sheets", sheetsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

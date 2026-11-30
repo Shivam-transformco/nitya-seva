@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatPendingLeads, type Lead } from "../src/modules/messages/pendingLeads.js";
+import { formatPendingLeads, pendingLeadsTable, type Lead } from "../src/modules/messages/pendingLeads.js";
 
 const now = new Date("2026-11-30T06:00:00Z");
 const lead = (over: Partial<Lead>): Lead => ({
+  id: "a".repeat(24),
   name: "Sevak",
+  phone: "+919000000000",
+  status: "contacted",
   amount: 1100,
   frequency: "Monthly",
   monthly: 1100,
@@ -11,18 +14,31 @@ const lead = (over: Partial<Lead>): Lead => ({
   ...over,
 });
 
+const leads = [
+  lead({ name: "Ramesh Kumar", likelihood: "likely" }),
+  lead({ name: "Asha *Devi*", likelihood: "very_likely", amount: 500, monthly: 500, nextFollowUpAt: new Date("2026-11-25T04:30:00Z") }),
+  lead({ name: "Gopal", amount: 6000, frequency: "Yearly", monthly: 500, nextFollowUpAt: new Date("2026-12-05T04:30:00Z"), followUpReason: "after his exams" }),
+  lead({ name: "Mohan", amount: 0, monthly: 0, assignee: null }),
+  lead({ name: "Old Friend", likelihood: "unlikely", assignee: { name: "Kiran", active: false } }),
+];
+
+describe("pending leads table", () => {
+  const table = pendingLeadsTable(leads, now, "https://example.org/portal/");
+
+  it("has the message's rows, in the same order", () => {
+    expect(table.rows.map((r) => r[1])).toEqual(["Asha *Devi*", "Ramesh Kumar", "Gopal", "Old Friend", "Mohan"]);
+    const gopal = table.rows.find((r) => r[1] === "Gopal")!;
+    const col = (name: string) => table.columns.findIndex((c) => c.name === name);
+    expect(gopal[col("Follow-up")]).toBe("Date ahead");
+    expect(gopal[col("Follow-up date")]).toBe("2026-12-05");
+    expect(gopal[col("Reason")]).toBe("after his exams");
+    expect(gopal[col("Open")]).toBe(`https://example.org/portal/#/pledges/${"a".repeat(24)}`);
+    expect(table.rows.find((r) => r[1] === "Mohan")![col("Following up")]).toBe("Not assigned yet");
+  });
+});
+
 describe("pending leads message", () => {
-  const text = formatPendingLeads(
-    [
-      lead({ name: "Ramesh Kumar", likelihood: "likely" }),
-      lead({ name: "Asha *Devi*", likelihood: "very_likely", amount: 500, monthly: 500, nextFollowUpAt: new Date("2026-11-25T04:30:00Z") }),
-      lead({ name: "Gopal", amount: 6000, frequency: "Yearly", monthly: 500, nextFollowUpAt: new Date("2026-12-05T04:30:00Z"), followUpReason: "after his exams" }),
-      lead({ name: "Mohan", amount: 0, monthly: 0, assignee: null }),
-      lead({ name: "Old Friend", likelihood: "unlikely", assignee: { name: "Kiran", active: false } }),
-    ],
-    now,
-    "https://example.org/portal/",
-  );
+  const text = formatPendingLeads(leads, now, "https://example.org/portal/");
 
   it("opens with a summary", () => {
     expect(text).toContain("Mon, 30 Nov 2026");

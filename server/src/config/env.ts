@@ -12,6 +12,8 @@ const schema = z.object({
   CRON_SECRET: z.string().min(16).optional(),
   /** Lets an iPhone Shortcut fetch the WhatsApp updates, which name sevaks. Unset turns that off. */
   SHORTCUT_SECRET: z.string().min(24).optional(),
+  /** Lets the Google Sheet's script fetch every pledge, phone numbers included. Unset turns that off. */
+  SHEETS_SECRET: z.string().min(24).optional(),
   PORT: z.coerce.number().int().positive().default(3001),
 });
 

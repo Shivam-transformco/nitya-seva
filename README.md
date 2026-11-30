@@ -96,7 +96,8 @@ Defaults to `https://nityasevaserver.iskconjiasarai.com`. For local
 development, override with `VITE_API_URL=http://localhost:3001`.
 
 **Server** (`server/.env`): see `server/.env.example` for the full list
-(`MONGO_URI`, `MONGO_DB`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `CRON_SECRET`, `SHORTCUT_SECRET`, `PORT`).
+(`MONGO_URI`, `MONGO_DB`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `CRON_SECRET`, `SHORTCUT_SECRET`, `SHEETS_SECRET`, `PORT`).
+The Google Sheet's script and its setup steps are in `integrations/google-sheets/NityaSeva.gs`.
 
 Server scripts: `npm run db:indexes`, `npm run migrate` (old submissions into
 pledges; add `-- --dry` to preview) and

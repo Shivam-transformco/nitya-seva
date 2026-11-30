@@ -14,6 +14,7 @@ export const serverEnv = {
   ALLOWED_ORIGINS: WEB_URL,
   CRON_SECRET: "e2e-only-cron-secret",
   SHORTCUT_SECRET: "e2e-only-shortcut-secret-0123",
+  SHEETS_SECRET: "e2e-only-sheets-secret-012345",
   PORT: String(API_PORT),
   E2E_ADMIN_NAME: ADMIN.name,
   E2E_ADMIN_EMAIL: ADMIN.email,

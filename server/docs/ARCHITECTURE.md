@@ -232,6 +232,9 @@ All responses are JSON. Success: `{ ok: true, data }` (public endpoints keep the
 ### Shortcut
 | GET | `/api/shortcut/:kind` | Requires `Authorization: Bearer $SHORTCUT_SECRET`. The same WhatsApp update as plain text, for an iPhone Shortcut. |
 
+### Google Sheet
+| GET | `/api/sheets` | Requires `Authorization: Bearer $SHEETS_SECRET`. `{ updatedAt, tabs: [{ name, columns: [{ name, type }], rows }] }`: every genuine pledge, then each message's table. Read by `integrations/google-sheets/NityaSeva.gs`. |
+
 ### Cron
 | GET | `/api/cron/daily` | Requires `Authorization: Bearer $CRON_SECRET`. Creates `followup.due` notifications for pledges whose `nextFollowUpAt` is today or earlier. |
 

@@ -21,6 +21,14 @@ export async function listForPledge(pledgeId: ObjectId): Promise<PaymentDoc[]> {
   return (await collections.payments()).find({ pledgeId }).sort({ month: -1, receivedAt: -1 }).toArray();
 }
 
+/** Total received and the latest payment date, per pledge id. */
+export async function totalsByPledge(): Promise<Map<string, { total: number; last: Date }>> {
+  const rows = await (await collections.payments())
+    .aggregate<{ _id: ObjectId; total: number; last: Date }>([{ $group: { _id: "$pledgeId", total: { $sum: "$amount" }, last: { $max: "$receivedAt" } } }])
+    .toArray();
+  return new Map(rows.map((r) => [r._id.toHexString(), { total: r.total, last: r.last }]));
+}
+
 export async function countForPledge(pledgeId: ObjectId): Promise<number> {
   return (await collections.payments()).countDocuments({ pledgeId });
 }

@@ -907,6 +907,26 @@ test("the WhatsApp update lists pledges to close, in the portal and for a Shortc
   expect((await devotee.request.get(`${API_URL}/api/messages/pending-leads`)).status()).toBe(403);
 });
 
+test("the Google Sheet gets every pledge and a tab per update, only with its key", async ({ request }) => {
+  const url = `${API_URL}/api/sheets`;
+  expect((await request.get(url)).status()).toBe(403);
+  expect((await request.get(url, { headers: { Authorization: `Bearer ${serverEnv.SHORTCUT_SECRET}` } })).status()).toBe(403);
+  const res = await request.get(url, { headers: { Authorization: `Bearer ${serverEnv.SHEETS_SECRET}` } });
+  expect(res.status()).toBe(200);
+  const { tabs } = (await res.json()).data;
+  expect(tabs.map((t) => t.name)).toEqual(["Pledges", "Pledges to close"]);
+  const [pledges, toClose] = tabs;
+  for (const t of tabs) for (const row of t.rows) expect(row).toHaveLength(t.columns.length);
+  const col = (t, name) => t.columns.findIndex((c) => c.name === name);
+  const sevak = pledges.rows.find((r) => r[col(pledges, "Sevak")] === SEVAK.name);
+  expect(sevak[col(pledges, "Phone")]).toMatch(/^\+91/);
+  expect(sevak[col(pledges, "Open")]).toMatch(/\/portal\/#\/pledges\/[a-f0-9]{24}$/);
+  const genuine = (await (await admin.request.get(`${API_URL}/api/pledges?pageSize=100`)).json()).data.total;
+  expect(pledges.rows).toHaveLength(genuine);
+  const open = (await (await admin.request.get(`${API_URL}/api/pledges?status=new,contacted&pageSize=100`)).json()).data.total;
+  expect(toClose.rows).toHaveLength(open);
+});
+
 test("deactivating a devotee ends their session", async () => {
   await nav(admin, "Staff").click();
   const row = admin.getByRole("row", { name: new RegExp(DEVOTEE.name) });
