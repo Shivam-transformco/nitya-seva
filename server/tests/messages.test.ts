@@ -29,7 +29,9 @@ describe("pending leads table", () => {
     expect(table.rows.map((r) => r[1])).toEqual(["Asha *Devi*", "Ramesh Kumar", "Gopal", "Old Friend", "Mohan"]);
     const gopal = table.rows.find((r) => r[1] === "Gopal")!;
     const col = (name: string) => table.columns.findIndex((c) => c.name === name);
-    expect(gopal[col("Follow-up")]).toBe("Date ahead");
+    expect(gopal[col("Follow-up")]).toBe("Upcoming");
+    expect(table.rows.find((r) => r[1] === "Ramesh Kumar")![col("Follow-up")]).toBe("Not scheduled");
+    expect(table.rows.find((r) => r[1] === "Asha *Devi*")![col("Follow-up")]).toBe("Overdue");
     expect(gopal[col("Follow-up date")]).toBe("2026-12-05");
     expect(gopal[col("Reason")]).toBe("after his exams");
     expect(gopal[col("Open")]).toBe(`https://example.org/portal/#/pledges/${"a".repeat(24)}`);

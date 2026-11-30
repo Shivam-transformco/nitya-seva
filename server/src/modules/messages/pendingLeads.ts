@@ -6,7 +6,7 @@ import * as pledgesRepo from "../pledges/pledges.repository.js";
 import * as sevaksRepo from "../sevaks/sevaks.repository.js";
 import * as usersRepo from "../users/users.repository.js";
 import { count, longDate, plain, rupees, shortDate } from "./messages.format.js";
-import { day, pledgeLink, type Table } from "./messages.table.js";
+import { day, LIKELIHOOD_COLORS, pledgeLink, STATUS_COLORS, type Table } from "./messages.table.js";
 
 /** Pledges still to be closed: new ones and those being talked to. */
 export const PENDING_STATUSES: PledgeStatus[] = ["new", "contacted"];
@@ -94,18 +94,19 @@ export function formatPendingLeads(leads: Lead[], now: Date, portalUrl: string):
   return [title, `*Summary*\n${summary.join("\n")}`, ...sections, `Numbers and details: ${portalUrl}`].join("\n\n");
 }
 
+const FOLLOW_UP = { overdue: "Overdue", unscheduled: "Not scheduled", upcoming: "Upcoming" };
+
 /** The same leads, in the same order, as rows for the sheet. */
 export function pendingLeadsTable(leads: Lead[], now: Date, portalUrl: string): Table {
   const row = (who: string, l: Lead, when: string) => [
     who,
     l.name,
     l.phone,
+    when,
+    day(l.nextFollowUpAt),
     level(l),
     l.amount || null,
     l.frequency,
-    l.monthly || null,
-    when,
-    day(l.nextFollowUpAt),
     l.followUpReason ?? null,
     day(l.lastContactAt),
     STATUS_LABELS[l.status],
@@ -113,24 +114,25 @@ export function pendingLeadsTable(leads: Lead[], now: Date, portalUrl: string): 
   ];
   return {
     columns: [
-      { name: "Following up" },
-      { name: "Sevak" },
-      { name: "Phone" },
-      { name: "How likely" },
-      { name: "Amount", type: "money" },
-      { name: "Frequency" },
-      { name: "Per month", type: "money" },
-      { name: "Follow-up" },
-      { name: "Follow-up date", type: "date" },
-      { name: "Reason" },
-      { name: "Last contact", type: "date" },
-      { name: "Status" },
-      { name: "Open", type: "link" },
+      { name: "Following up", width: 170 },
+      { name: "Sevak", width: 190 },
+      { name: "Phone", width: 130 },
+      { name: "Follow-up", width: 115, colors: { [FOLLOW_UP.overdue]: "#f6d4cf", [FOLLOW_UP.unscheduled]: "#fde7bf", [FOLLOW_UP.upcoming]: "#d7ecd6" } },
+      { name: "Follow-up date", type: "date", width: 110 },
+      { name: "How likely", width: 105, colors: LIKELIHOOD_COLORS },
+      { name: "Amount", type: "money", width: 90 },
+      { name: "Frequency", width: 95 },
+      { name: "Reason", width: 240, wrap: true },
+      { name: "Last contact", type: "date", width: 105 },
+      { name: "Status", width: 95, colors: STATUS_COLORS },
+      { name: "Open", type: "link", width: 60 },
     ],
     rows: byPerson(leads, now).flatMap((p) => [
-      ...p.now.map((l) => row(p.who, l, l.nextFollowUpAt ? "Contact now – overdue" : "Contact now – not scheduled")),
-      ...p.later.map((l) => row(p.who, l, "Date ahead")),
+      ...p.now.map((l) => row(p.who, l, l.nextFollowUpAt ? FOLLOW_UP.overdue : FOLLOW_UP.unscheduled)),
+      ...p.later.map((l) => row(p.who, l, FOLLOW_UP.upcoming)),
     ]),
+    groupBy: "Following up",
+    frozenColumns: 2,
   };
 }
 

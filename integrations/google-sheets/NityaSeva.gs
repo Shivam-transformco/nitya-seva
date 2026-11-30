@@ -74,27 +74,73 @@ function refresh() {
 
 function writeTab(ss, tab, index, updated) {
   const sheet = ss.getSheetByName(tab.name) || ss.insertSheet(tab.name, index);
-  const width = tab.columns.length;
-  const values = [tab.columns.map((c) => c.name)].concat(tab.rows.map((row) => row.map((v, j) => cell(v, tab.columns[j].type))));
+  const cols = tab.columns;
+  const width = cols.length;
+  const values = [cols.map((c) => c.name)].concat(tab.rows.map((row) => row.map((v, j) => cell(v, cols[j].type))));
 
   if (sheet.getFilter()) sheet.getFilter().remove();
+  sheet.getBandings().forEach((b) => b.remove());
   sheet.clear();
+  sheet.setHiddenGridlines(true);
   const all = sheet.getRange(1, 1, values.length, width);
-  all.setValues(values).setVerticalAlignment("top");
+  all.setValues(values).setVerticalAlignment("middle").setFontFamily("Arial").setFontSize(10);
+  all.setBorder(true, true, true, true, true, true, "#e4dccf", SpreadsheetApp.BorderStyle.SOLID);
 
-  tab.columns.forEach((c, j) => {
-    if (FORMATS[c.type] && values.length > 1) sheet.getRange(2, j + 1, values.length - 1).setNumberFormat(FORMATS[c.type]);
-  });
-  sheet.getRange(1, 1, 1, width).setFontWeight("bold").setBackground("#f3e6d3").setWrap(true);
+  sheet
+    .getRange(1, 1, 1, width)
+    .setFontWeight("bold")
+    .setFontColor("#ffffff")
+    .setBackground("#7a2e2e")
+    .setWrap(true)
+    .setVerticalAlignment("middle");
+  sheet.setRowHeight(1, 34);
   sheet.setFrozenRows(1);
-  sheet.setFrozenColumns(tab.columns[0].name === "Sevak" ? 1 : 2);
+  sheet.setFrozenColumns(tab.frozenColumns || 1);
+
+  if (tab.rows.length) {
+    const body = sheet.getRange(2, 1, tab.rows.length, width);
+    body.setBackgrounds(backgrounds(tab));
+    cols.forEach((c, j) => {
+      const column = sheet.getRange(2, j + 1, tab.rows.length);
+      if (FORMATS[c.type]) column.setNumberFormat(FORMATS[c.type]);
+      if (c.type === "date" || c.type === "link" || c.colors) column.setHorizontalAlignment("center");
+      if (c.colors) column.setFontWeight("bold");
+      column.setWrap(Boolean(c.wrap));
+    });
+    groupStarts(tab).forEach((r) => {
+      sheet.getRange(r + 2, 1, 1, width).setBorder(true, null, null, null, null, null, "#7a2e2e", SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+    });
+    if (tab.groupBy) sheet.getRange(2, cols.findIndex((c) => c.name === tab.groupBy) + 1, tab.rows.length).setFontWeight("bold");
+  }
+
   all.createFilter();
   sheet.getRange(1, 1).setNote("Updated " + updated + " from the Nitya Seva portal. Changes here are replaced on the next refresh.");
 
-  sheet.autoResizeColumns(1, width);
-  for (let j = 1; j <= width; j++) {
-    if (sheet.getColumnWidth(j) > MAX_COLUMN_WIDTH) sheet.setColumnWidth(j, MAX_COLUMN_WIDTH);
-  }
+  cols.forEach((c, j) => {
+    if (c.width) sheet.setColumnWidth(j + 1, c.width);
+    else {
+      sheet.autoResizeColumn(j + 1);
+      sheet.setColumnWidth(j + 1, Math.min(MAX_COLUMN_WIDTH, sheet.getColumnWidth(j + 1) + 16));
+    }
+  });
+}
+
+/** Indexes of rows that start a new block of the grouping column. */
+function groupStarts(tab) {
+  if (!tab.groupBy) return [];
+  const g = tab.columns.findIndex((c) => c.name === tab.groupBy);
+  return tab.rows.map((row, i) => (i > 0 && row[g] !== tab.rows[i - 1][g] ? i : -1)).filter((i) => i > 0);
+}
+
+/** Alternating shade per block (or per row without grouping), with coloured cells on top. */
+function backgrounds(tab) {
+  const g = tab.groupBy ? tab.columns.findIndex((c) => c.name === tab.groupBy) : -1;
+  let shade = false;
+  return tab.rows.map((row, i) => {
+    shade = g >= 0 ? (i > 0 && row[g] !== tab.rows[i - 1][g] ? !shade : shade) : i % 2 === 1;
+    const base = shade ? "#faf5ec" : "#ffffff";
+    return row.map((v, j) => (tab.columns[j].colors && tab.columns[j].colors[v]) || base);
+  });
 }
 
 /** One value as the sheet should hold it. Text that looks like a formula (or a +91 number) stays text. */

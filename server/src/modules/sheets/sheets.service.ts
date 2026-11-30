@@ -2,7 +2,7 @@ import { env } from "../../config/env.js";
 import { LIKELIHOOD_LABELS, MANDATE_LABELS, MODE_LABELS, ORIGIN_LABELS, STATUS_LABELS } from "../../domain/labels.js";
 import { ACTIVE_PLEDGE_STATUSES, PLEDGE_STATUSES, type PledgeDoc } from "../../domain/types.js";
 import * as messages from "../messages/messages.registry.js";
-import { day, pledgeLink, type Table } from "../messages/messages.table.js";
+import { day, LIKELIHOOD_COLORS, pledgeLink, STATUS_COLORS, type Table } from "../messages/messages.table.js";
 import * as paymentsRepo from "../payments/payments.repository.js";
 import { originOf } from "../pledges/pledges.rules.js";
 import * as pledgesRepo from "../pledges/pledges.repository.js";
@@ -16,19 +16,20 @@ async function pledgesTable(portalUrl: string): Promise<Table> {
   const names = new Map(users.map((u) => [u._id.toHexString(), u.name]));
   const level = (p: PledgeDoc) => (p.status === "confirmed" ? LIKELIHOOD_LABELS.giving : p.likelihood ? LIKELIHOOD_LABELS[p.likelihood] : null);
   return {
+    frozenColumns: 1,
     columns: [
-      { name: "Sevak" },
-      { name: "Phone" },
-      { name: "Other phones" },
-      { name: "Email" },
-      { name: "Status" },
-      { name: "How likely" },
+      { name: "Sevak", width: 190 },
+      { name: "Phone", width: 130 },
+      { name: "Other phones", width: 130 },
+      { name: "Email", width: 200 },
+      { name: "Status", width: 95, colors: STATUS_COLORS },
+      { name: "How likely", width: 110, colors: LIKELIHOOD_COLORS },
       { name: "Amount", type: "money" },
       { name: "Frequency" },
       { name: "Per month", type: "money" },
       { name: "Assigned to" },
       { name: "Next follow-up", type: "date" },
-      { name: "Follow-up reason" },
+      { name: "Follow-up reason", width: 220, wrap: true },
       { name: "Last contact", type: "date" },
       { name: "Received so far", type: "money" },
       { name: "Last payment", type: "date" },
@@ -42,9 +43,9 @@ async function pledgesTable(portalUrl: string): Promise<Table> {
       { name: "Giving since" },
       { name: "Seva" },
       { name: "On public counter" },
-      { name: "Their message" },
+      { name: "Their message", width: 280, wrap: true },
       { name: "Created", type: "date" },
-      { name: "Open", type: "link" },
+      { name: "Open", type: "link", width: 60 },
     ],
     rows: pledges
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
