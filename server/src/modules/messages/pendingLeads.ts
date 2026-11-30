@@ -5,15 +5,14 @@ import * as sevaksRepo from "../sevaks/sevaks.repository.js";
 import * as usersRepo from "../users/users.repository.js";
 import { count, longDate, plain, rupees, shortDate } from "./messages.format.js";
 
-/** Pledges still to be closed: everything not yet giving and not given up on. */
-export const PENDING_STATUSES: PledgeStatus[] = ["new", "contacted", "paused", "cancelled"];
+/** Pledges still to be closed: new ones and those being talked to. */
+export const PENDING_STATUSES: PledgeStatus[] = ["new", "contacted"];
 
 export interface Lead {
   name: string;
   amount: number;
   frequency: Frequency;
   monthly: number;
-  status: PledgeStatus;
   likelihood?: Likelihood;
   nextFollowUpAt?: Date;
   followUpReason?: string;
@@ -25,12 +24,10 @@ const LEVELS: Record<Likelihood, string> = { very_likely: "Very likely", likely:
 /** Best prospects first; not judged yet sits above the unlikely ones so it gets looked at. */
 const RANK: Record<Likelihood | "none", number> = { very_likely: 0, likely: 1, unsure: 2, none: 3, unlikely: 4 };
 const PER: Record<Frequency, string> = { Monthly: "/month", Quarterly: "/quarter", "Half-yearly": "/half-year", Yearly: "/year", "One-time": " once" };
-const STATUS_TAG: Partial<Record<PledgeStatus, string>> = { paused: "Paused", cancelled: "Had stopped" };
-
 const amountOf = (l: Lead) => (l.amount > 0 ? `${rupees(l.amount)}${PER[l.frequency]}` : "amount not decided");
 
 function line(l: Lead, when?: string) {
-  return [plain(l.name), l.likelihood ? LEVELS[l.likelihood] : "Not set", amountOf(l), STATUS_TAG[l.status], when].filter(Boolean).join(" · ");
+  return [plain(l.name), l.likelihood ? LEVELS[l.likelihood] : "Not set", amountOf(l), when].filter(Boolean).join(" · ");
 }
 
 const byProspect = (a: Lead, b: Lead) => RANK[a.likelihood ?? "none"] - RANK[b.likelihood ?? "none"] || b.monthly - a.monthly;
@@ -49,9 +46,11 @@ export function formatPendingLeads(leads: Lead[], now: Date, portalUrl: string):
     .filter(([, n]) => n > 0)
     .map(([label, n]) => `${label} ${n}`);
   const unassigned = leads.filter((l) => !l.assignee).length;
+  const unscheduled = leads.filter((l) => !l.nextFollowUpAt).length;
   const summary = [
     `• ${count(leads.length, "pledge")} to close, up to ${rupees(leads.reduce((s, l) => s + l.monthly, 0))} a month`,
     `• ${due.length} to contact now, ${leads.length - due.length} with a follow-up date ahead`,
+    unscheduled && `• ${count(unscheduled, "pledge")} with no follow-up scheduled`,
     `• ${levels.join(" · ")}`,
     unassigned && `• ${count(unassigned, "pledge")} not assigned to anyone`,
   ].filter(Boolean);
@@ -69,7 +68,7 @@ export function formatPendingLeads(leads: Lead[], now: Date, portalUrl: string):
     const out = [`*${who || "Not assigned yet"}* – ${list.length} to close`];
     if (now.length) {
       out.push("_Contact now_");
-      now.forEach((l, i) => out.push(`${i + 1}. ${line(l, l.nextFollowUpAt && `was due ${shortDate(l.nextFollowUpAt)}`)}`));
+      now.forEach((l, i) => out.push(`${i + 1}. ${line(l, l.nextFollowUpAt ? `was due ${shortDate(l.nextFollowUpAt)}` : "no follow-up scheduled")}`));
     }
     if (later.length) {
       out.push("_Follow-up date ahead_");
@@ -95,7 +94,6 @@ export async function pendingLeads(now: Date, portalUrl: string): Promise<string
       amount: p.amount,
       frequency: p.frequency,
       monthly: p.monthly ?? p.amount,
-      status: p.status,
       likelihood: p.likelihood,
       nextFollowUpAt: p.nextFollowUpAt,
       followUpReason: p.followUpReason,
