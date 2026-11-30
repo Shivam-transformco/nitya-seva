@@ -12,6 +12,7 @@ import Dashboard from "./pages/Dashboard";
 import Deleted from "./pages/Deleted";
 import DuesMonth from "./pages/DuesMonth";
 import Login from "./pages/Login";
+import Messages from "./pages/Messages";
 import Notifications from "./pages/Notifications";
 import Overdue from "./pages/Overdue";
 import PledgeDetail from "./pages/PledgeDetail";
@@ -87,7 +88,7 @@ function Shell({ user, onUser }) {
     hasDashboard && {
       to: "/reports",
       label: "Reports",
-      match: (p) => p.startsWith("/reports") || p === "/overdue" || p.startsWith("/statements"),
+      match: (p) => p.startsWith("/reports") || p === "/overdue" || p.startsWith("/statements") || p === "/messages",
     },
     can(user, "audit.view") && { to: "/activity", label: "Activity", match: (p) => p === "/activity" },
   ].filter(Boolean);
@@ -157,6 +158,7 @@ function Page({ path, params, user, onUser }) {
   if (path === "/account") return <Account user={user} onUser={onUser} />;
   if (path === "/staff" && can(user, "staff.manage")) return <Staff user={user} />;
   if (path === "/reports" && can(user, "reports.view")) return <Reports user={user} />;
+  if (path === "/messages" && can(user, "messages.share")) return <Messages params={params} />;
   if (path === "/counter" && can(user, "counter.manage")) return <Counter />;
   if (path === "/deleted" && can(user, "bin.manage")) return <Deleted params={params} user={user} />;
   if (path === "/activity" && can(user, "audit.view")) return <Activity params={params} />;

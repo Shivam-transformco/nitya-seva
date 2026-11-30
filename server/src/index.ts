@@ -13,6 +13,7 @@ import { binRouter } from "./modules/bin/bin.routes.js";
 import { counterRouter } from "./modules/counter/counter.routes.js";
 import { cronRouter } from "./modules/cron/cron.routes.js";
 import { duesRouter } from "./modules/dues/dues.routes.js";
+import { messagesRouter, shortcutRouter } from "./modules/messages/messages.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { pledgesRouter } from "./modules/pledges/pledges.routes.js";
 import { publicRouter } from "./modules/public/public.routes.js";
@@ -56,7 +57,9 @@ export function createApp() {
   app.use("/api/audit", ...staff, requirePermission("audit.view"), auditRouter);
   app.use("/api/dues", ...staff, duesRouter);
   app.use("/api/statements", ...staff, requirePermission("statements.view"), statementsRouter);
+  app.use("/api/messages", ...staff, requirePermission("messages.share"), messagesRouter);
   app.use("/api/cron", cronRouter);
+  app.use("/api/shortcut", shortcutRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

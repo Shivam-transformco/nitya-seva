@@ -25,7 +25,7 @@ describe("permissions", () => {
   });
 
   it("lets lead devotees see everything but change only their own pledges", () => {
-    expect(permissionsFor("lead")).toEqual(["pledges.viewAll", "statements.view", "reports.view"]);
+    expect(permissionsFor("lead")).toEqual(["pledges.viewAll", "statements.view", "messages.share", "reports.view"]);
     expect(canManageRole("admin", "lead")).toBe(true);
   });
 

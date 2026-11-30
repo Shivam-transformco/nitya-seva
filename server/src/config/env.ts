@@ -10,6 +10,8 @@ const schema = z.object({
     .default("https://nityaseva.iskconjiasarai.com,http://localhost:5173")
     .transform((s) => s.split(",").map((o) => o.trim()).filter(Boolean)),
   CRON_SECRET: z.string().min(16).optional(),
+  /** Lets an iPhone Shortcut fetch the WhatsApp updates, which name sevaks. Unset turns that off. */
+  SHORTCUT_SECRET: z.string().min(24).optional(),
   PORT: z.coerce.number().int().positive().default(3001),
 });
 

@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { formatPendingLeads, type Lead } from "../src/modules/messages/pendingLeads.js";
+
+const now = new Date("2026-11-30T06:00:00Z");
+const lead = (over: Partial<Lead>): Lead => ({
+  name: "Sevak",
+  amount: 1100,
+  frequency: "Monthly",
+  monthly: 1100,
+  status: "contacted",
+  assignee: { name: "Lalita", active: true },
+  ...over,
+});
+
+describe("pending leads message", () => {
+  const text = formatPendingLeads(
+    [
+      lead({ name: "Ramesh Kumar", likelihood: "likely" }),
+      lead({ name: "Asha *Devi*", likelihood: "very_likely", amount: 500, monthly: 500, nextFollowUpAt: new Date("2026-11-25T04:30:00Z") }),
+      lead({ name: "Gopal", amount: 6000, frequency: "Yearly", monthly: 500, nextFollowUpAt: new Date("2026-12-05T04:30:00Z"), followUpReason: "after his exams" }),
+      lead({ name: "Mohan", status: "new", amount: 0, monthly: 0, assignee: null }),
+      lead({ name: "Old Friend", status: "cancelled", likelihood: "unlikely", assignee: { name: "Kiran", active: false } }),
+    ],
+    now,
+    "https://example.org/portal/",
+  );
+
+  it("opens with a summary", () => {
+    expect(text).toContain("Mon, 30 Nov 2026");
+    expect(text).toContain("• 5 pledges to close, up to ₹3,200 a month");
+    expect(text).toContain("• 4 to contact now, 1 with a follow-up date ahead");
+    expect(text).toContain("• Very likely 1 · Likely 1 · Unlikely 1 · Not set 2");
+    expect(text).toContain("• 1 pledge not assigned to anyone");
+  });
+
+  it("lists each person's leads, best prospects first, with dates still ahead", () => {
+    expect(text).toContain(
+      "*Lalita* – 3 to close\n_Contact now_\n1. Asha Devi · Very likely · ₹500/month · was due 25 Nov\n2. Ramesh Kumar · Likely · ₹1,100/month\n" +
+        "_Follow-up date ahead_\n• Gopal · Not set · ₹6,000/year · 5 Dec (after his exams)",
+    );
+    expect(text).toContain("*Kiran (inactive)* – 1 to close\n_Contact now_\n1. Old Friend · Unlikely · ₹1,100/month · Had stopped");
+    expect(text.indexOf("*Not assigned yet*")).toBeGreaterThan(text.indexOf("*Kiran"));
+    expect(text).toContain("1. Mohan · Not set · amount not decided");
+    expect(text.endsWith("Numbers and details: https://example.org/portal/")).toBe(true);
+  });
+
+  it("says so when nothing is left", () => {
+    expect(formatPendingLeads([], now, "")).toContain("No pledges waiting to be closed");
+  });
+});

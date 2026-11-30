@@ -1,6 +1,6 @@
 import { ObjectId, type Document, type Filter } from "mongodb";
 import { collections } from "../../db/mongo.js";
-import { GIVING, LIKELIHOODS, type PledgeDoc } from "../../domain/types.js";
+import { GIVING, LIKELIHOODS, type PledgeDoc, type PledgeStatus } from "../../domain/types.js";
 
 export async function insert(pledge: Omit<PledgeDoc, "_id" | "createdAt" | "updatedAt">, at = new Date()): Promise<PledgeDoc> {
   const doc: PledgeDoc = { ...pledge, _id: new ObjectId(), createdAt: at, updatedAt: at };
@@ -136,6 +136,11 @@ export async function listDue(before: Date): Promise<PledgeDoc[]> {
       flag: { $exists: false },
     })
     .toArray();
+}
+
+/** Genuine pledges in any of these statuses. */
+export async function listByStatus(statuses: PledgeStatus[]): Promise<PledgeDoc[]> {
+  return (await collections.pledges()).find({ status: { $in: statuses }, flag: { $exists: false } }).toArray();
 }
 
 export async function* iterate(filter: Filter<PledgeDoc>) {

@@ -92,6 +92,11 @@ export default function Reports({ user }) {
                 Missed payments
               </Link>
             )}
+            {can(user, "messages.share") && (
+              <Link className="pbtn pbtn-ghost" to="/messages">
+                WhatsApp updates
+              </Link>
+            )}
             {can(user, "statements.view") && (
               <Link className="pbtn pbtn-ghost" to="/statements">
                 Yearly statements

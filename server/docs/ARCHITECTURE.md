@@ -227,6 +227,10 @@ All responses are JSON. Success: `{ ok: true, data }` (public endpoints keep the
 | GET | `/api/reports/pledges.csv` | owner, admin, accounts |
 | GET | `/api/counter`… | owner, admin |
 | GET | `/api/audit?action=&page=` | owner |
+| GET | `/api/messages`, `/api/messages/:kind` | owner, admin, lead; ready-to-send WhatsApp updates (`pending-leads`), defined in `modules/messages/messages.registry.ts` |
+
+### Shortcut
+| GET | `/api/shortcut/:kind` | Requires `Authorization: Bearer $SHORTCUT_SECRET`. The same WhatsApp update as plain text, for an iPhone Shortcut. |
 
 ### Cron
 | GET | `/api/cron/daily` | Requires `Authorization: Bearer $CRON_SECRET`. Creates `followup.due` notifications for pledges whose `nextFollowUpAt` is today or earlier. |

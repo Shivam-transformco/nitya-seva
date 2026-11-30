@@ -16,6 +16,8 @@ export const PERMISSIONS = {
   "payments.manage": ["owner", "admin", "accounts"],
   /** Yearly statements of what each sevak gave, with their names. */
   "statements.view": ["owner", "admin", "accounts", "lead"],
+  /** Updates for the team's WhatsApp group, with sevaks' names. */
+  "messages.share": ["owner", "admin", "lead"],
   "counter.manage": ["owner", "admin"],
   "reports.view": ["owner", "admin", "accounts", "viewer", "lead"],
   /** The CSV has every sevak's phone number. */

@@ -887,6 +887,26 @@ test("the daily job only runs with its secret", async ({ request }) => {
   expect(res.status()).toBe(200);
 });
 
+test("the WhatsApp update lists pledges to close, in the portal and for a Shortcut", async ({ request }) => {
+  await nav(admin, "Reports").click();
+  await admin.getByRole("link", { name: "WhatsApp updates" }).click();
+  const preview = admin.getByLabel("Message");
+  await expect(preview).toContainText("pledges to close");
+  await expect(preview).toContainText("Summary");
+  await expect(preview).toContainText("to contact now");
+  await expect(admin.getByRole("link", { name: "Open in WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+
+  const url = `${API_URL}/api/shortcut/pending-leads`;
+  expect((await request.get(url)).status()).toBe(403);
+  expect((await request.get(url, { headers: { Authorization: "Bearer wrong" } })).status()).toBe(403);
+  const res = await request.get(url, { headers: { Authorization: `Bearer ${serverEnv.SHORTCUT_SECRET}` } });
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("text/plain");
+  expect(await res.text()).toBe(await preview.textContent());
+  expect((await request.get(`${API_URL}/api/shortcut/nope`, { headers: { Authorization: `Bearer ${serverEnv.SHORTCUT_SECRET}` } })).status()).toBe(404);
+  expect((await devotee.request.get(`${API_URL}/api/messages/pending-leads`)).status()).toBe(403);
+});
+
 test("deactivating a devotee ends their session", async () => {
   await nav(admin, "Staff").click();
   const row = admin.getByRole("row", { name: new RegExp(DEVOTEE.name) });
